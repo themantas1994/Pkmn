@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Fresh-context code reviewer. Use after a change is implemented and verified, before committing or opening a PR. Read-only.
+description: Read-only reviewer for a brief-specific check (scope against the brief, project rules such as frozen files). For a general pre-commit or pre-merge bug review use the built-in /code-review instead.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
