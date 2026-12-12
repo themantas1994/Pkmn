@@ -1,5 +1,7 @@
 # Pokémon Crystalline: art style guide
 
+> Next look (planned, not built): [docs/ds-graphics-spec.md](ds-graphics-spec.md) (DS-era 3D overworld and battle presentation).
+
 All artwork is original. It is generated from text pixel grids and small shape
 programs in `art/*.py` and licensed CC0-1.0 (see `assets/ATTRIBUTION.json`).
 Nothing is extracted or traced from Nintendo, Game Freak or Creatures games. The
