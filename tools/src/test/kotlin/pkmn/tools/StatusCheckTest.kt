@@ -2,6 +2,7 @@ package pkmn.tools
 
 import java.io.File
 import java.nio.file.Files
+import org.junit.jupiter.api.io.TempDir
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -10,28 +11,34 @@ import kotlin.test.assertTrue
 class StatusCheckTest {
     private val repo = File(System.getProperty("pkmn.assets")).parentFile
 
+    // A real world with isolated JUnit reports. Never symlink the repo assets into a directory we delete.
+    private fun copyWorld(tmp: File) {
+        for (dir in listOf("world", "maps", "scripts"))
+            File(repo, "assets/$dir").copyRecursively(File(tmp, "assets/$dir"))
+    }
+
     private fun xml(dir: File, tests: Int, skipped: Int = 0, failures: Int = 0, name: String = "x") {
         dir.mkdirs()
         File(dir, "TEST-$name.xml").writeText("""<?xml version="1.0"?><testsuite name="$name" tests="$tests" skipped="$skipped" failures="$failures" errors="0"/>""")
     }
 
     @Test
-    fun worldCountsComeFromTheCompiledWorldAndMismatchIsReported() {
-        val w = StatusCheck(repo).world()
+    fun worldCountsComeFromTheCompiledWorldAndMismatchIsReported(@TempDir tmp: File) {
+        copyWorld(tmp)
+        val w = StatusCheck(tmp).world()
         assertTrue(w.maps > 100 && w.scripts > 100)
         val phrase = "${w.maps} maps, ${w.trainers} trainers, ${w.encounterTables} encounter tables, ${w.scripts} scripts"
-        assertEquals(emptyList(), StatusCheck(repo, "World: $phrase.").check().filter { "world" in it })
-        val bad = StatusCheck(repo, "World: ${w.maps + 1} maps, ${w.trainers} trainers, ${w.encounterTables} encounter tables, ${w.scripts} scripts").check()
+        assertEquals(emptyList(), StatusCheck(tmp, "World: $phrase.").check().filter { "world" in it })
+        val bad = StatusCheck(tmp, "World: ${w.maps + 1} maps, ${w.trainers} trainers, ${w.encounterTables} encounter tables, ${w.scripts} scripts").check()
         assertTrue(bad.any { "world counts" in it }, bad.toString())
-        assertEquals(emptyList(), StatusCheck(repo, "nothing pinned here").check())
+        assertEquals(emptyList(), StatusCheck(tmp, "nothing pinned here").check())
     }
 
     @Test
     fun testCountsAreReadFromJunitXmlAndSkippedAreExcluded() {
         val tmp = Files.createTempDirectory("status").toFile()
         try {
-            // A world is needed for check(). Copy it: never symlink the repo's assets, deleteRecursively would follow the link.
-            for (d in listOf("world", "maps", "scripts")) File(repo, "assets/$d").copyRecursively(File(tmp, "assets/$d"))
+            copyWorld(tmp)
             val sc = StatusCheck(tmp)
             assertEquals(null, sc.tests(), "incomplete results -> not checked")
             xml(File(tmp, "engine/build/test-results/test"), 10)
@@ -53,7 +60,7 @@ class StatusCheckTest {
     fun runsWhoseSkipsDifferFromCiAreRejected() {
         val tmp = Files.createTempDirectory("status").toFile()
         try {
-            for (d in listOf("world", "maps", "scripts")) File(repo, "assets/$d").copyRecursively(File(tmp, "assets/$d"))
+            copyWorld(tmp)
             xml(File(tmp, "engine/build/test-results/test"), 10)
             xml(File(tmp, "core/build/test-results/test"), 5)
             xml(File(tmp, "core/build/test-results/test"), 1, skipped = 1, name = "pkmn.game.audio.ChipSynthBenchmarkTest")
@@ -76,7 +83,7 @@ class StatusCheckTest {
     private fun withRoot(reach: List<Int> = (0..8).map { 100 + it }, body: (File, StatusCheck.World) -> Unit) {
         val tmp = Files.createTempDirectory("status").toFile()
         try {
-            for (d in listOf("world", "maps", "scripts")) File(repo, "assets/$d").copyRecursively(File(tmp, "assets/$d"))
+            copyWorld(tmp)
             File(tmp, "reports").mkdirs()
             File(tmp, "reports/progression.json").writeText("""{"stages":[${reach.joinToString(",") { """{"maps":$it}""" }}]}""")
             body(tmp, StatusCheck(tmp).world())
