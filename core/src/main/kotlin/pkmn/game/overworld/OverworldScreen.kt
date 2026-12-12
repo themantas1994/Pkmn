@@ -754,18 +754,9 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
                 }
             }
             val showMessages = { if (msgs.isEmpty()) after() else game.say(*msgs.toTypedArray()) { after() } }
-            val capture = ctx.lastCapture
-            if (capture != null && capture.where != null && !capture.duplicate) {
-                onCaptured()
-                // Complete the script (including flags, quest rewards and visibility) before
-                // persisting the catch. Its nickname offer is then durable before we show it.
-                if (autosaveGate.deferCapture(capture)) {
-                    showMessages()
-                } else {
-                    save()
-                    CaptureFlow.present(game, ctx, capture, save = { save() }) { showMessages() }
-                }
-            } else showMessages()
+            val capture = autosaveGate.finishCapture(outcome, ctx.lastCapture, onCaptured) { save() }
+            if (capture == null) showMessages()
+            else CaptureFlow.present(game, ctx, capture, save = { save() }) { showMessages() }
         }
         if (game.options.reduceMotion) { push(screen); return }
         // Gold/Silver/Crystal-style transition: the screen flashes, then closes in; input is already locked (scriptBusy).

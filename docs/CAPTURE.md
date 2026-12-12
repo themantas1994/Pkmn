@@ -111,7 +111,8 @@ In one step, `acquire`:
 
 Calling it twice for the same individual (same `uid`) changes nothing.
 
-Ordinary captures save immediately. Scheduled encounters record the encounter and caught flags before that save.
+Ordinary captures save immediately. Scheduled encounters record both flags for every caught result,
+even if the same individual is already in the save or a full PC forces its release. Only a newly stored Pokémon gets a nickname offer.
 For a scripted encounter, the game finishes the script first so its flags and rewards are saved with the catch.
 Closing before the script finishes returns to the previous save. Once the catch is saved, the game shows the following
 screens in order.

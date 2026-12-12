@@ -1,5 +1,6 @@
 package pkmn.game.overworld
 
+import pkmn.engine.battle.BattleOutcome
 import pkmn.engine.campaign.Acquisition
 
 /**
@@ -12,11 +13,21 @@ class AutosaveGate {
     private var deferred = false
     private val captures = ArrayDeque<Acquisition>()
 
-    /** A scripted catch must wait for encounter flags before saving or offering a nickname. */
-    fun deferCapture(capture: Acquisition): Boolean {
-        if (request(busy = false)) return false
-        captures.addLast(capture)
-        return true
+    /**
+     * Record encounter flags on every CAUGHT result, even if storage rejected the Pokémon.
+     * Only a newly stored capture gets a nickname prompt, after its first save.
+     */
+    fun finishCapture(outcome: BattleOutcome, capture: Acquisition?, onCaptured: () -> Unit, save: () -> Unit): Acquisition? {
+        if (outcome != BattleOutcome.CAUGHT) return null
+        onCaptured()
+        val offer = capture?.takeIf { it.where != null && !it.duplicate }
+        if (!request(busy = false)) {
+            // The outermost script must apply its flags and rewards before the save.
+            if (offer != null) captures.addLast(offer)
+            return null
+        }
+        save()
+        return offer
     }
 
     fun nextCapture(): Acquisition? = if (scripts == 0) captures.removeFirstOrNull() else null
