@@ -101,6 +101,8 @@ class Pokemon(
      * the Pokémon has never left its original trainer.
      */
     var originalMetLevel: Int? = null,
+    /** Slot from an earlier evolution, e.g. hidden Caterpie while Metapod has only slot 0. */
+    var dormantAbilitySlot: String? = null,
 ) {
     /** The nature that modifies stats: the Mint's if one was used, otherwise the original nature. */
     val statNature: Nature get() = mintNature ?: nature
@@ -108,6 +110,29 @@ class Pokemon(
     fun species(dex: Dex): SpeciesData = dex.species(speciesId)
 
     fun displayName(dex: Dex): String = nickname ?: species(dex).name
+
+    fun inheritedSlot(dex: Dex, slot: String): Boolean {
+        var sp = species(dex)
+        val seen = mutableSetOf<String>()
+        while (seen.add(sp.id)) {
+            sp = sp.prevo?.let { dex.speciesOrNull(it) } ?: break
+            if (slot in sp.abilities) return true
+        }
+        return false
+    }
+
+    /** Preserve inherited slots that temporarily disappear without legitimising arbitrary bad slots. */
+    fun reconcileAbility(dex: Dex) {
+        val sp = species(dex)
+        val wanted = dormantAbilitySlot ?: abilitySlot
+        if (wanted in sp.abilities) {
+            abilitySlot = wanted
+            dormantAbilitySlot = null
+        } else if (inheritedSlot(dex, wanted) && "0" in sp.abilities) {
+            dormantAbilitySlot = wanted
+            abilitySlot = "0"
+        }
+    }
 
     fun ability(dex: Dex): String {
         val sp = species(dex)

@@ -186,6 +186,7 @@ internal class HostList {
     private var index = 0
     private var first = 0
     val size get() = hosts.size
+    fun containsName(name: String?) = hosts.any { it.name == name }
     val selected get() = hosts.getOrNull(index)
     val visible get() = hosts.drop(first).take(6)
     val selectedRow get() = index - first

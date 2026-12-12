@@ -54,6 +54,10 @@ data class Options(
 /** Where a link trade stands in the save: see [PendingTrade]. */
 enum class TradeJournalState { PREPARED, COMMITTED }
 
+/** Local presentation survives a restart even after the network journal has been cleared. */
+@Serializable
+data class PendingTradeEvolution(val uid: Long, val target: String)
+
 /**
  * The journal of a link trade, saved before anything changes hands ("Trade protocol" in the link play plan).
  *
@@ -157,6 +161,7 @@ class GameState(
     var pendingTrade: PendingTrade? = null,
     /** Link battles won, lost, drawn and void, and link trades done (trainer card). */
     var linkRecord: LinkRecord = LinkRecord(),
+    var pendingTradeEvolution: PendingTradeEvolution? = null,
 ) {
     fun hasFlag(f: String) = f in flags
     fun setFlag(f: String) { flags.add(f) }

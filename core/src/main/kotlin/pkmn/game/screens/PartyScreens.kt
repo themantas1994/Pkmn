@@ -358,6 +358,7 @@ class EvolutionScreen(game: PkmnGame, private val ctx: GameContext, private val 
         if (stage != 1) return
         t += dt
         if (input.justPressed(Button.B) && t < 4f) {
+            if (tradeEvolution) ctx.dismissTradeEvolution(mon, target)
             cancelled = true; stage = 2
             game.say("Huh? $oldName stopped evolving!") { pop(); then() }
             return

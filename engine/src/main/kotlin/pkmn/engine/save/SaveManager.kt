@@ -262,7 +262,9 @@ class SaveManager(
          * before v4 was released: nullable with a default, so a v4 file written without it loads unchanged. The same
          * holds for GameState.linkRecord (link play Phase 5, the trainer card's link record), which defaults to zeros.
          */
-        const val CURRENT_VERSION = 4
+        // 5: pendingTradeEvolution and dormantAbilitySlot are nullable. Existing saves
+        // get no speculative prompts. SaveValidator reconciles slots from earlier forms.
+        const val CURRENT_VERSION = 5
 
         /** Migration from version [from] to from+1 on the raw JSON payload. */
         fun migrate(from: Int, payload: JsonObject): JsonObject = when (from) {
@@ -273,7 +275,7 @@ class SaveManager(
             }
             // 2 -> 3: obedience fields on every party and PC Pokémon.
             2 -> migrateObedience(payload)
-            // 1 -> 2 and 3 -> 4: the new fields have safe defaults; nothing to rewrite in the raw payload.
+            // 1 -> 2, 3 -> 4 and 4 -> 5: the new fields have safe defaults; nothing to rewrite in the raw payload.
             else -> payload
         }
 
@@ -356,6 +358,7 @@ class SaveValidator(private val dex: Dex) {
                 if (fallback != "missingno") mon.speciesId = fallback
                 continue
             }
+            mon.reconcileAbility(dex)
             val bad = mon.moves.filter { dex.moveOrNull(it.id) == null }
             if (bad.isNotEmpty()) {
                 warnings.add("${mon.speciesId}: removed unknown moves ${bad.map { it.id }}")

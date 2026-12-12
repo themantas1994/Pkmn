@@ -201,11 +201,14 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
         game.audio.playCry(def.species)
         game.say(*def.intro.map { ctx.format(it) }.toTypedArray()) {
             val now = ctx.now()
-            startWildBattle(mon, canRun = true, music = def.music) { outcome ->
+            startWildBattle(mon, canRun = true, music = def.music, onCaptured = {
+                // Both flags must be in the first save containing this Pokémon.
+                ctx.content.events.markEncountered(def, state, now)
+                ctx.content.events.markCaught(def, state)
+            }) { outcome ->
                 scriptBusy = false // also covers startWildBattle's early return when no Pokémon can battle
                 if (outcome == BattleOutcome.RAN && state.party.none { !it.isFainted }) return@startWildBattle
-                ctx.content.events.markEncountered(def, state, now)
-                if (outcome == BattleOutcome.CAUGHT) ctx.content.events.markCaught(def, state)
+                if (outcome != BattleOutcome.CAUGHT) ctx.content.events.markEncountered(def, state, now)
                 actors.remove(a.id)
                 if (outcome != BattleOutcome.CAUGHT && outcome != BattleOutcome.LOSE) game.say("The ${mon.species(ctx.dex).name} vanished into the night...")
             }
@@ -223,6 +226,18 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
     private var pendingNicknamesChecked = false
 
     override fun update(dt: Float, input: InputState) {
+        if (!scriptBusy && state.pendingTradeEvolution != null) {
+            val pending = ctx.pendingTradeEvolution()
+            if (pending != null) {
+                scriptBusy = true
+                push(EvolutionScreen(game, ctx, pending.first, pending.second, tradeEvolution = true) {
+                    scriptBusy = false
+                    if (!save()) game.say("The game could not be saved. Save again from the menu.")
+                })
+                return
+            }
+            state.pendingTradeEvolution = null
+        }
         if (!pendingNicknamesChecked && !scriptBusy) {
             pendingNicknamesChecked = true
             if (ctx.nextPendingNickname() != null) {
@@ -709,13 +724,15 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
         runBattle(battle, trainerId, canLose) { outcome -> onDone(outcome == BattleOutcome.WIN) }
     }
 
-    fun startWildBattle(mon: Pokemon, canRun: Boolean, music: String?, environment: String? = null, onDone: (BattleOutcome) -> Unit) {
+    fun startWildBattle(mon: Pokemon, canRun: Boolean, music: String?, environment: String? = null,
+                        onCaptured: () -> Unit = {}, onDone: (BattleOutcome) -> Unit) {
         if (state.party.none { !it.isFainted }) { onDone(BattleOutcome.RAN); return }
         val battle = ctx.createWildBattle(mon, map, canRun, environment = environment)
-        runBattle(battle, null, canLose = false, music = music ?: if (mon.species(ctx.dex).isLegendary || mon.species(ctx.dex).isMythical) "battle_legendary" else null, onDone = onDone)
+        runBattle(battle, null, canLose = false, music = music ?: if (mon.species(ctx.dex).isLegendary || mon.species(ctx.dex).isMythical) "battle_legendary" else null, onCaptured = onCaptured, onDone = onDone)
     }
 
-    private fun runBattle(battle: Battle, trainerId: String?, canLose: Boolean, music: String? = null, onDone: (BattleOutcome) -> Unit) {
+    private fun runBattle(battle: Battle, trainerId: String?, canLose: Boolean, music: String? = null,
+                          onCaptured: () -> Unit = {}, onDone: (BattleOutcome) -> Unit) {
         // A battle started by a running script must not unlock input: the script is still running afterwards.
         val restoreBusy = busyLock.enter()
         game.audio.playSfx("battle_start")
@@ -739,10 +756,15 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
             val showMessages = { if (msgs.isEmpty()) after() else game.say(*msgs.toTypedArray()) { after() } }
             val capture = ctx.lastCapture
             if (capture != null && capture.where != null && !capture.duplicate) {
-                // The capture is already stored and registered; save now so an interruption resumes at the nickname
-                // prompt (the offer is saved with the Pokémon) instead of losing the Pokémon.
-                save()
-                CaptureFlow.present(game, ctx, capture, save = { save() }) { showMessages() }
+                onCaptured()
+                // Complete the script (including flags, quest rewards and visibility) before
+                // persisting the catch. Its nickname offer is then durable before we show it.
+                if (autosaveGate.deferCapture(capture)) {
+                    showMessages()
+                } else {
+                    save()
+                    CaptureFlow.present(game, ctx, capture, save = { save() }) { showMessages() }
+                }
             } else showMessages()
         }
         if (game.options.reduceMotion) { push(screen); return }
@@ -783,9 +805,20 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
             refreshMap()
             rebuildActorsKeepingPositions()
             pendingTrainerCheck = true
-            if (saveNow) autosave()
-            then()
+            if (saveNow) {
+                autosave()
+                presentScriptedCaptures(then)
+            } else then()
         }.step()
+    }
+
+    private fun presentScriptedCaptures(then: () -> Unit) {
+        val capture = autosaveGate.nextCapture() ?: return then()
+        val restore = busyLock.enter()
+        CaptureFlow.present(game, ctx, capture, save = { save() }) {
+            restore()
+            presentScriptedCaptures(then)
+        }
     }
 
     private fun rebuildActorsKeepingPositions() {

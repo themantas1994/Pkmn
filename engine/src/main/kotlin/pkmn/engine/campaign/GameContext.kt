@@ -372,11 +372,27 @@ class GameContext(val dex: Dex, val content: WorldContent, var state: GameState)
         }
     }
 
+    /** A local prompt is independent of whether the other device has acknowledged the swap. */
+    fun pendingTradeEvolution(): Pair<Pokemon, String>? {
+        val pending = state.pendingTradeEvolution ?: return null
+        val mon = state.findByUid(pending.uid) ?: return null
+        val valid = mon.species(dex).evolutions.any {
+            it.method == EvolutionMethod.TRADE && it.target == pending.target && (it.item == null || mon.heldItem == it.item)
+        }
+        return if (valid) mon to pending.target else null
+    }
+
+    fun dismissTradeEvolution(mon: Pokemon, target: String) {
+        val pending = state.pendingTradeEvolution ?: return
+        if (pending.uid == mon.uid && pending.target == target) state.pendingTradeEvolution = null
+    }
+
     /** Completes a trade evolution: evolves, and uses up the held item the evolution needed (Onix's Metal Coat). */
     fun completeTradeEvolution(mon: Pokemon, target: String): List<String> {
         val needsItem = mon.species(dex).evolutions.firstOrNull { it.target == target && it.method == EvolutionMethod.TRADE }?.item
         val pending = evolve(mon, target)
         if (needsItem != null && mon.heldItem == needsItem) mon.heldItem = null
+        dismissTradeEvolution(mon, target)
         return pending
     }
 
@@ -751,6 +767,7 @@ class GameContext(val dex: Dex, val content: WorldContent, var state: GameState)
         val oldMax = mon.maxHp(dex)
         val oldSpecies = mon.speciesId
         mon.speciesId = target
+        mon.reconcileAbility(dex)
         val newMax = mon.maxHp(dex)
         if (!mon.isFainted) mon.hp = (mon.hp + newMax - oldMax).coerceIn(1, newMax)
         registerCaught(mon)

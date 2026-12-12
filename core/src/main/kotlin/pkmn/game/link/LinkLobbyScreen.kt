@@ -11,6 +11,7 @@ import pkmn.engine.link.LinkLobbyRules
 import pkmn.engine.link.LinkResult
 import pkmn.engine.link.LinkRole
 import pkmn.engine.link.LockstepBattle
+import pkmn.engine.link.MonValidator
 import pkmn.engine.link.VoidReason
 import pkmn.game.PkmnGame
 import pkmn.game.battle.BattleScreen
@@ -99,7 +100,7 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
     private val menuItems get() = listOfNotNull("HOST A GAME", "FIND A HOST", "JOIN WITH A CODE", "JOIN BY ADDRESS", UNFINISHED.takeIf { ctx.state.pendingTrade != null }, "CANCEL")
 
     override fun debugState(): String = "lobby=$stage menu=${menuItems.getOrNull(cursor)?.replace(' ', '_')} connected=${session?.connected == true} mode=${if (session?.trade == true) "TRADE" else "BATTLE"}" +
-        " preset=${session?.preset?.name} hosts=${if (stage == Stage.BROWSING) hostList.size else 0} found=${hostList.visible.any { it.name == auto?.discoverName }} pick=${when { battle?.awaitingLocalPick == true -> "LOCAL"; battle?.awaitingRemotePick == true -> "REMOTE"; else -> "NONE" }}" +
+        " preset=${session?.preset?.name} hosts=${if (stage == Stage.BROWSING) hostList.size else 0} found=${hostList.containsName(auto?.discoverName)} pick=${when { battle?.awaitingLocalPick == true -> "LOCAL"; battle?.awaitingRemotePick == true -> "REMOTE"; else -> "NONE" }}" +
         " reconnecting=${battle?.reconnecting == true}"
 
     override fun onEnter() {
@@ -320,11 +321,22 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
             Row.MODE -> s.setTrade(!s.trade)
             Row.RULES -> s.setPreset(LinkLobbyRules.Preset.entries[(s.preset.ordinal + 1) % LinkLobbyRules.Preset.entries.size])
             Row.GIMMICKS -> s.setGimmicks(!s.gimmicksOn)
-            else -> if (!s.startBattle()) {
+            else -> if (!partyProblem(s) && !s.startBattle()) {
                 game.audio.playSfx("error")
                 if (s.pick > 0 && (ctx.state.party.size < s.pick || s.remotePartySize < s.pick)) notice = "3 VS 3 needs three POKéMON on both sides."
             }
-        } else s.setReady(!s.guestReady)
+        } else if (s.guestReady || !partyProblem(s)) s.setReady(!s.guestReady)
+    }
+
+    private fun partyProblem(s: LobbySession): Boolean {
+        notice = null
+        if (s.trade) return false
+        val rules = s.rules ?: return false
+        val team = LinkLobbyRules.team(dex, ctx.state.party, s.flat)
+        val problem = MonValidator(dex).checkTeam(rules, team) ?: return false
+        notice = "Check your party: $problem"
+        game.audio.playSfx("error")
+        return true
     }
 
     /** The host's menu rows: a trade has no battle rules to choose. */
@@ -497,7 +509,7 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
                 items.forEachIndexed { i, s -> r.text(s, 32, 34 + i * 16, if (s == UNFINISHED) Palette.RED else Palette.TEXT); if (i == cursor) r.cursor(18, 34 + i * 16) }
                 if (ctx.state.pendingTrade == null) {
                     r.text("Same Wi-Fi or hotspot only.", 16, 140, small = true)
-                    r.text("Nothing is saved or lost.", 16, 152, small = true)
+                    r.text("Trades save automatically.", 16, 152, small = true)
                 } else r.text("A link trade is unfinished.", 16, 152, small = true)
             }
             Stage.UNFINISHED -> { drawUnfinished(r); return }

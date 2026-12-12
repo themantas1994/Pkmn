@@ -99,7 +99,8 @@ class SaveFixturesTest {
     @Test
     fun `version 4 fixture loads and its committed trade journal survives the load`() {
         val r = loadFixture(4)
-        assertNull(r.migratedFrom)
+        assertEquals(4, r.migratedFrom)
+        assertNull(r.state.pendingTradeEvolution)
         assertCommonProgress(r.state)
         val pidgey = r.state.party[1]
         assertEquals("MIO", pidgey.otName); assertTrue(pidgey.outsider); assertEquals(3, pidgey.originalMetLevel)
@@ -114,13 +115,13 @@ class SaveFixturesTest {
     }
 
     @Test
-    fun `a version 4 save is refused as unsupported by code that only knows version 3`() {
+    fun `a version 5 save is refused as unsupported by code that only knows version 4`() {
         val dir = Files.createTempDirectory("save-v4-old").toFile()
         val ok = loadFixture(4)
         assertEquals(SaveResult.Saved, SaveManager(dir, dex).save(ok.state))
-        val old = SaveManager(dir, dex, currentVersion = 3)
+        val old = SaveManager(dir, dex, currentVersion = 4)
         val r = old.load()
-        assertIs<LoadResult.Unsupported>(r); assertEquals(4, r.version)
+        assertIs<LoadResult.Unsupported>(r); assertEquals(5, r.version)
         // The old code must not write over it either, and the file is untouched.
         val before = File(dir, "save.json").readBytes()
         assertIs<SaveResult.Refused>(old.save(GameState()))

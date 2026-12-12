@@ -128,12 +128,14 @@ class FieldItems(private val ctx: GameContext) {
             "abilitycapsule" -> {
                 val sp = mon.species(dex)
                 if ("1" !in sp.abilities || mon.abilitySlot == "H") return FieldItemResult(false, "It won't have any effect.")
+                mon.dormantAbilitySlot = null
                 mon.abilitySlot = if (mon.abilitySlot == "0") "1" else "0"
                 return FieldItemResult(true, "$name's Ability changed to ${dex.ability(mon.ability(dex)).name}!")
             }
             "abilitypatch" -> {
                 val sp = mon.species(dex)
                 if ("H" !in sp.abilities) return FieldItemResult(false, "It won't have any effect.")
+                mon.dormantAbilitySlot = null
                 mon.abilitySlot = if (mon.abilitySlot == "H") "0" else "H"
                 return FieldItemResult(true, "$name's Ability changed to ${dex.ability(mon.ability(dex)).name}!")
             }
