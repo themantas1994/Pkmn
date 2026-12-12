@@ -289,7 +289,7 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
         if (input.justPressed(Button.A)) {
             val h = hostList.selected ?: return
             // A disappearing row must never turn a press into a join to a different host.
-            if (previous?.key != h.key) return
+            if (previous?.key != h.key || previous.address != h.address) return
             game.audio.playSfx("menu_select")
             beginJoin(LinkEndpoint(h.address, h.port), h.alternatives)
         }
@@ -321,10 +321,7 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
             Row.MODE -> s.setTrade(!s.trade)
             Row.RULES -> s.setPreset(LinkLobbyRules.Preset.entries[(s.preset.ordinal + 1) % LinkLobbyRules.Preset.entries.size])
             Row.GIMMICKS -> s.setGimmicks(!s.gimmicksOn)
-            else -> if (!partyProblem(s) && !s.startBattle()) {
-                game.audio.playSfx("error")
-                if (s.pick > 0 && (ctx.state.party.size < s.pick || s.remotePartySize < s.pick)) notice = "3 VS 3 needs three POKéMON on both sides."
-            }
+            else -> if (!partyProblem(s) && !s.startBattle()) game.audio.playSfx("error")
         } else if (s.guestReady || !partyProblem(s)) s.setReady(!s.guestReady)
     }
 
@@ -332,9 +329,11 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
         notice = null
         if (s.trade) return false
         val rules = s.rules ?: return false
-        val team = LinkLobbyRules.team(dex, ctx.state.party, s.flat)
-        val problem = MonValidator(dex).checkTeam(rules, team) ?: return false
-        notice = "Check your party: $problem"
+        notice = s.partySizeProblem ?: run {
+            val team = LinkLobbyRules.team(dex, ctx.state.party, s.flat)
+            val problem = MonValidator(dex).checkTeam(rules, team) ?: return false
+            "Check your party: $problem"
+        }
         game.audio.playSfx("error")
         return true
     }

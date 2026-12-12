@@ -26,13 +26,18 @@ object LocalAddresses {
         return eligible(candidates)
     }
 
-    /** Prefer Wi-Fi or hotspot interfaces to cellular, tunnel and container addresses. */
+    private val wifi = listOf("wlan", "wifi", "ap", "swlan", "wl")
+    private val secondary = listOf("docker", "br-", "veth", "virbr", "podman", "tun", "utun", "tap", "wg",
+        "tailscale", "rmnet", "ccmni", "pdp_ip", "wwan", "cell")
+
+    /** Prefer Wi-Fi or hotspot, then other LAN interfaces. Keep tunnel, container and cellular IPs as fallbacks. */
     internal fun eligible(candidates: List<Pair<String, String>>): List<String> =
         candidates.filter { (_, ip) -> LinkAddress.isLocal(ip) && !ip.startsWith("127.") }
             .sortedBy { (name, ip) ->
                 when {
-                    ip.startsWith("169.254.") -> 2
-                    listOf("wlan", "wifi", "ap", "swlan", "wl").any { name.startsWith(it) } -> 0
+                    ip.startsWith("169.254.") -> 3
+                    wifi.any { name.startsWith(it, ignoreCase = true) } -> 0
+                    secondary.any { name.startsWith(it, ignoreCase = true) } -> 2
                     else -> 1
                 }
             }.map { it.second }.distinct().ifEmpty { listOf("127.0.0.1") }

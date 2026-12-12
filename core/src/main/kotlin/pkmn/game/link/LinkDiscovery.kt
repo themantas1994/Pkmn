@@ -29,12 +29,14 @@ object LinkDiscovery {
     const val STALE_MS = 4_000L
     /** Most hosts listed at once (a flood of fake announcements cannot grow the list without end). */
     const val MAX_HOSTS = 16
+    private const val MAX_ENDPOINTS = 8
     private const val PERIOD_MS = 1_000L
 
     /** One host as the guest's list shows it. */
     data class Host(val name: String, val mode: String, val address: String, val port: Int, val seenAtMs: Long,
                     val session: String? = null, val alternatives: List<String> = emptyList()) {
-        val key get() = session ?: "$address:$port"
+        val key get() = if (session == null) "$address:$port" else "$session:$port:$name"
+        val loopback get() = address.startsWith("127.")
     }
 
     /** Old announcements without a session still work. An id lives for just one listen attempt. */
@@ -117,7 +119,8 @@ object LinkDiscovery {
     /** The guest side: collects hosts until closed. [hosts] is safe to read from the game thread. */
     class Browser(private val clock: () -> Long = System::currentTimeMillis, listen: Boolean = true) : Closeable {
         @Volatile private var open = true
-        private val seen = mutableMapOf<String, Host>()
+        // Preserve first-seen order when a refresh updates an existing endpoint.
+        private val seen = linkedMapOf<String, Host>()
         @Volatile private var incompatibleUntil = 0L
         val incompatibleNearby get() = clock() < incompatibleUntil
 
@@ -139,25 +142,33 @@ object LinkDiscovery {
         val hosts: List<Host> get() = synchronized(seen) {
             expire(clock())
             seen.values.groupBy { it.key }.values.map { endpoints ->
-                val addresses = endpoints.map { it.address }.sortedWith(compareBy({ it.startsWith("127.") }, { it }))
-                endpoints.maxBy { it.seenAtMs }.copy(address = addresses.first(), alternatives = addresses.drop(1))
+                val ordered = endpoints.sortedBy { it.loopback }
+                ordered.first().copy(alternatives = ordered.drop(1).map { it.address })
             }.sortedWith(compareBy({ it.name }, { it.address }))
         }
 
         internal fun record(h: Host) = synchronized(seen) {
             expire(h.seenAtMs)
-            val loop = h.address.startsWith("127.")
-            if (h.session == null) {
+            if (h.session != null) {
+                // Session IDs are public hints. A different trainer or port cannot extend this host.
+                if (seen.values.any { it.session == h.session && (it.name != h.name || it.port != h.port) })
+                    return@synchronized
+            } else {
                 val twin = seen.entries.firstOrNull { (_, old) ->
-                    old.session == null && old.name == h.name && old.port == h.port && old.address.startsWith("127.") != loop
+                    old.session == null && old.name == h.name && old.port == h.port && old.loopback != h.loopback
                 }
-                if (twin != null && loop) return@synchronized
+                if (twin != null && h.loopback) return@synchronized
                 if (twin != null) seen.remove(twin.key)
             }
             val endpoint = "${h.address}:${h.port}"
             val others = seen.filterKeys { it != endpoint }.values
-            if (others.count { it.key == h.key } >= 8) return@synchronized
-            if (others.none { it.key == h.key } && others.distinctBy { it.key }.size >= MAX_HOSTS) return@synchronized
+            val group = others.filter { it.key == h.key }
+            if (group.isEmpty() && others.distinctBy { it.key }.size >= MAX_HOSTS) return@synchronized
+            if (group.size >= MAX_ENDPOINTS) {
+                // Keep the first LAN endpoint and make room for a changed interface.
+                val oldestAlternate = group.sortedBy { it.loopback }.drop(1).minBy { it.seenAtMs }
+                seen.remove("${oldestAlternate.address}:${oldestAlternate.port}")
+            }
             seen[endpoint] = h
         }
 

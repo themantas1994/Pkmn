@@ -24,7 +24,9 @@ Keep a backup before updating if you may want to use an older build. Older build
 
 The host checks its addresses about every three seconds and on return to the game. If several codes appear, try the
 one for the shared Wi-Fi or hotspot. An address starting with `127.` works only on the same device. The search groups
-addresses from the same hosting session and tries another address if a connection fails. Use Up and Down to scroll.
+addresses with the same hosting session, trainer name and port. It keeps the first active LAN address at the front
+and tries another address if the connection fails. Use Up and Down to scroll. Discovery cannot verify a trainer's
+identity, so use a trusted network and confirm your friend's name in the lobby.
 A code works when discovery is blocked but the network allows direct connections. If the network isolates clients,
 switch both devices to a network that permits them to communicate.
 

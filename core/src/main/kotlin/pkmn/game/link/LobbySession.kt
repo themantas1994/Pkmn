@@ -145,13 +145,17 @@ class LobbySession(
         send(LobbyReady(ready, rulesKey()))
     }
 
+    internal val partySizeProblem: String?
+        get() = if (!trade && pick > 0 && (partySize < pick || remotePartySize < pick))
+            "3 VS 3 needs three POKéMON on both sides." else null
+
     /** Host: starts the battle. Only when the guest is ready; returns whether it started. */
     fun startBattle(): Boolean {
         if (role != LinkRole.HOST || !connected || !guestReady || finished || starting) return false
         val r = rules ?: return false
         if (!trade) r.error()?.let { fail("These rules can't be played: $it."); return false }
         // Refused, not failed: the host can pick other rules.
-        if (!trade && r.pick > 0 && (partySize < r.pick || remotePartySize < r.pick)) return false
+        if (partySizeProblem != null) return false
         send(LobbyStart(r, flat, trade))
         // Wait for the guest to finish its lobby stream before decoding battle or trade frames.
         pendingStart = Start(r, flat, trade)

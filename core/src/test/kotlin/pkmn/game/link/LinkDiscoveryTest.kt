@@ -12,6 +12,45 @@ class LinkDiscoveryTest {
         assertEquals(listOf("127.0.0.1"), LocalAddresses.eligible(emptyList()))
     }
 
+    @Test fun physicalNetworkPrecedesContainerTunnelAndCellular() {
+        val addresses = LocalAddresses.eligible(listOf(
+            "docker0" to "172.17.0.1", "tun0" to "10.8.0.1", "br-docker" to "172.18.0.1",
+            "rmnet_data0" to "10.1.1.1", "enp3s0" to "192.168.1.31", "wlan0" to "192.168.2.31"))
+        assertEquals(listOf("192.168.2.31", "192.168.1.31", "172.17.0.1", "10.8.0.1", "172.18.0.1", "10.1.1.1"), addresses)
+    }
+
+    @Test fun sessionKeepsItsFirstLanAddressAndRejectsMismatchedAnnouncements() {
+        var now = 0L
+        val b = LinkDiscovery.Browser({ now }, listen = false)
+        val host = LinkDiscovery.Host("ARI", "TRADE", "192.168.1.31", 47840, now, "session")
+        b.record(host.copy(address = "127.0.0.1"))
+        b.record(host)
+        now++
+        b.record(host.copy(address = "10.0.0.5", seenAtMs = now))
+        b.record(host.copy(address = "10.0.0.6", name = "REN", seenAtMs = now))
+        b.record(host.copy(address = "10.0.0.7", port = 47841, seenAtMs = now))
+        b.record(host.copy(mode = "BATTLE", seenAtMs = ++now))
+        val row = b.hosts.single()
+        assertEquals(host.address, row.address)
+        assertEquals("BATTLE", row.mode)
+        assertEquals(listOf("10.0.0.5", "127.0.0.1"), row.alternatives)
+    }
+
+    @Test fun aNewInterfaceCanReplaceAnOldAlternateAtCapacity() {
+        var now = 0L
+        val b = LinkDiscovery.Browser({ now }, listen = false)
+        val host = LinkDiscovery.Host("ARI", "TRADE", "192.168.1.31", 47840, now, "session")
+        b.record(host)
+        for (i in 1..8) b.record(host.copy(address = "10.0.0.$i", seenAtMs = ++now))
+        val row = b.hosts.single()
+        assertEquals(host.address, row.address)
+        assertEquals(7, row.alternatives.size)
+        assertTrue("10.0.0.8" in row.alternatives)
+        assertFalse("10.0.0.1" in row.alternatives)
+        now += LinkDiscovery.STALE_MS - 1
+        assertEquals("10.0.0.8", b.hosts.single().address)
+    }
+
     @Test fun incompatibleHostsExplainTheMismatchUntilTheyExpire() {
         var now = 0L
         val browser = LinkDiscovery.Browser({ now }, listen = false)
