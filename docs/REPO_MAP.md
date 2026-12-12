@@ -12,7 +12,7 @@
 | `assets/` | GENERATED, never edit; regenerate with the content gates |
 | `reports/` | audit outputs written by the tools tasks; `STATUS.md` numbers come from here |
 | `art/` | Python pixel-art generators for built-in sprites/tiles |
-| `docs/` | formats and mechanics (planned DS-era graphics: `ds-graphics-spec`): `WORLD_FORMAT`, `SCRIPTING`, `EVENTS`, `MECHANICS`, `BUILD`, `CAPTURE`, `LEARNSETS` |
+| `docs/` | formats and mechanics (planned DS-era graphics: `ds-graphics-spec`, split between Claude and Codex in `ds-work-split`; Codex rules: `AGENTS.md`): `WORLD_FORMAT`, `SCRIPTING`, `EVENTS`, `MECHANICS`, `BUILD`, `CAPTURE`, `LEARNSETS` |
 | `tools/visual/run_scenes.sh` | desktop screenshot scenes compared with `docs/screenshots` (CI `visual` job) |
 
 Paperclip: load the full Paperclip skill on demand only (the wake payload already carries the API pattern).
