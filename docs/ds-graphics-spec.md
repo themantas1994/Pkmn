@@ -76,8 +76,10 @@ comparison of BW2 and our `docs/screenshots`, plus technical write-ups (sources 
   - `kit.json` also maps every prefab id to a building model.
   - Today about 95 of the 207 metatiles are flat ground. About 110 need pieces.
 - **Compiler** (`:tools:compileMaps`, `MapCompilerTool.kt`):
-  - It writes building placements (prefab, x, y) into the compiled map and marks a map 3D-ready once every tile on
-    it has a kit mapping.
+  - It writes building placements (prefab, x, y) into the compiled map. A map is 3D-ready only when every tile on it
+    has a kit mapping **and** the map file has an explicit `render3d` line (per-map opt-in; mapping alone never turns
+    a map on, because maps such as `rival_house` and `ashfall_house` share identical layouts). `render3d` on a map with
+    incomplete coverage is a compile error.
   - It reports coverage per map in `reports/world-compile.json` and a short `reports/3d-coverage.md`.
 - **Migration rule (my call).** The 48 edge-connected maps form one long chain, so waiting for whole regions would
   block the pilot. Instead:
@@ -105,7 +107,9 @@ comparison of BW2 and our `docs/screenshots`, plus technical write-ups (sources 
 - **Camera.** A `BattleCamera` (zoom 1.0-1.3 plus pan, eased) applies only to the scene layers: backdrop, platforms,
   sprites and effects. The HUD, message box and panel stay fixed. Camera clips `cam_intro`, `cam_attack`, `cam_hit`
   and `cam_throw` take their timings from `assets/anim/battle.json` (hand-authored, listed in the asset manifest).
-  Zoom never goes below 1.0, so today's 256×160 backdrops still fill the screen.
+  Zoom never goes below 1.0, so today's 256×160 backdrops still fill the screen. At 1× there are no spare pixels, so
+  each layer's pan is clamped to its margin at the current zoom (`size·(zoom−1)/2`, scaled by that layer's parallax
+  factor), or the layer is drawn oversized; no offset can expose an edge.
 - **Parallax.** `art/battle.py` also writes each backdrop as `sky` and `ground` layers, which move at different
   rates. The single image stays as the fallback.
 - **Idle animation.** Procedural for every sprite (placeholder or locally imported), seeded per species so it is
@@ -121,7 +125,9 @@ comparison of BW2 and our `docs/screenshots`, plus technical write-ups (sources 
 ### Touch panel (upright phones, battles only)
 - **Layout.** `DisplayLayout` gives the area below the game view to a 256×192 panel, drawn from its own nearest
   framebuffer at the largest whole-number scale that fits. The D-pad and A/B buttons are hidden while it shows.
-- **Contents.** FIGHT (the largest button), BAG, POKéMON and RUN. Moves appear as four buttons coloured with the
+- **Contents.** One button per entry of `BattleMenus.actions(hasGimmick, link)`: labels, order and tap targets come
+  from it, never hard-coded. A normal battle gives FIGHT, PKMN, PACK, RUN; a link battle has no bag and its RUN is
+  FORFEIT, which opens a confirmation prompt (the panel shows that prompt too). FIGHT is the largest button. Moves appear as four buttons coloured with the
   canonical type ramps (`art/palettes.py`), each with its type icon and PP, plus Back. There is also a gimmick toggle,
   yes/no prompts and the Shift prompt. Shapes and layout are original, with no hexagon-ended buttons.
 - **Input.** It drives the same menu state as `BattleMenus`, and a keyboard or gamepad cursor shows on it. A tap when
@@ -156,6 +162,8 @@ implementers for features, UI, tools and maps.
   - New scenes: `battle_cam_attack` (fixed step, mid-clip), `portrait_battle_actions` and `portrait_battle_moves`.
   - Tests show that REDUCE MOTION and BATTLE ANIM OFF give the static wide shot, that the idle profile choice is
     deterministic, and that panel hit areas map to the same actions as the keyboard.
+  - Camera tests cover extreme pan offsets per layer and the transition back to 1×.
+  - Panel tests cover portrait link battles with and without a gimmick, and cancelling and confirming a forfeit.
   - `BattleFlowTest` (engine and core) and `AnimationPlayerTest` pass.
 
 **Phase 1b: Pokémon sprites and cries (independent; can run alongside Phases 1-2)**
@@ -195,11 +203,13 @@ implementers for features, UI, tools and maps.
     those interiors use move forward from Phase 3 batch (d) as simple pieces (my call), and Phase 3 refines them.
 - Acceptance:
   - The pilot region renders in 3D on desktop with the approved camera numbers.
-  - Every other map is unchanged: its baselines stay byte-identical.
+  - Every other map is unchanged: its baselines stay byte-identical. A test pairs `rival_house` (opted in) with
+    `ashfall_house` (identical layout, not opted in): the first renders in 3D, the second stays 2D.
   - Tests cover kit mapping, eligibility, the region rule, placements from a fixture map, the camera pixel-snap maths
     and the G3DJ structure (a headless `loadModelData` parse).
   - Frame time on desktop software GL stays within budget (today: p95 3.5 ms).
-  - Scene build time per map is measured in `:tools:benchmark`.
+  - Scene build time per map is measured in desktop automation with a live GL context (a new `scenebench` command
+    next to `perf`), because `:tools:benchmark` depends on `:engine` only and cannot build a `MapScene`.
   - The APK and AAB stay within budget (`:tools:apkBudget`).
 
 **Phase 3: kit art, in batches (generators)**
@@ -287,7 +297,7 @@ implementers for features, UI, tools and maps.
    the PR. Unconverted maps must stay byte-identical. Changed baselines are refreshed in the same PR from the CI
    `visual-screenshots` artifact (as PKM-89 did). The reviewer named in the ART_STYLE checklist (Designer, then CEO
    for pilots) accepts them.
-5. Performance: the desktop `perf` automation (frame time) and `:tools:benchmark` (scene build per map).
+5. Performance: the desktop `perf` automation (frame time) and a `scenebench` automation command (scene build per map, live GL).
 6. Android: there is no emulator here (no KVM) and no device. Runtime on Android stays unverified, is recorded in
    STATUS "Known issues", and goes on a device checklist like `docs/LINK-HARDWARE-CHECKLIST.md`. Checklist targets
    (my call) on a minSdk-24-class phone: 60 fps aimed for, 30 fps minimum, and a scene build of at most 100 ms per map.
