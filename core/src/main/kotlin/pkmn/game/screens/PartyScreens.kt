@@ -39,7 +39,7 @@ class StartMenu(game: PkmnGame, private val ow: OverworldScreen) : Screen(game) 
         when (val sel = list[cursor]) {
             "POKéDEX" -> push(PokedexScreen(game, ctx))
             "POKéMON" -> push(PartyScreen(game, ctx, PartyScreen.Mode.OVERWORLD, null, false, ow) {})
-            "BAG" -> push(BagScreen(game, ctx, BagScreen.Mode.OVERWORLD, null, ow) { _, _ -> })
+            "BAG" -> push(BagScreen(game, ctx, BagScreen.Mode.OVERWORLD, null, ow) { _, _, _ -> })
             "MAP" -> push(TownMapScreen(game, ctx, ow, flyMode = false) {})
             "QUESTS" -> push(QuestScreen(game, ctx))
             // The menu closes first: after a link battle the player is back on the overworld, not in this menu.
@@ -196,7 +196,7 @@ class PartyScreen(
                     val why = ctx.takeHeldItem(mon)
                     game.say(why ?: "Took the ${ctx.itemName(it!!)} from ${mon.displayName(dex)}.")
                 }
-                "GIVE" -> push(BagScreen(game, ctx, BagScreen.Mode.GIVE, null) { item, _ ->
+                "GIVE" -> push(BagScreen(game, ctx, BagScreen.Mode.GIVE, null) { item, _, _ ->
                     if (item == null) return@BagScreen
                     val old = mon.heldItem
                     ctx.giveHeldItem(mon, item)?.let { why -> game.say(why); return@BagScreen }

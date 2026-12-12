@@ -6,6 +6,7 @@ import pkmn.engine.campaign.FieldItems
 import pkmn.engine.campaign.GameContext
 import pkmn.engine.data.BagPocket
 import pkmn.engine.data.ItemCategory
+import pkmn.engine.mon.MoveSlot
 import pkmn.game.PkmnGame
 import pkmn.game.gfx.Palette
 import pkmn.game.gfx.Renderer
@@ -17,7 +18,7 @@ import pkmn.game.ui.say
 
 /**
  * The bag, organised in pockets. Modes: OVERWORLD (use/give/toss), BATTLE (usable battle items and balls),
- * GIVE (pick a holdable item). [onPick] receives (itemId, targetTeamIndex) or (null, null) on cancel.
+ * GIVE (pick a holdable item). [onPick] receives (itemId, targetTeamIndex, moveIndex), with a null item on cancel.
  */
 class BagScreen(
     game: PkmnGame,
@@ -25,7 +26,7 @@ class BagScreen(
     private val mode: Mode,
     private val battle: Battle?,
     private val ow: OverworldScreen? = null,
-    private val onPick: (String?, Int?) -> Unit,
+    private val onPick: (String?, Int?, Int) -> Unit,
 ) : Screen(game) {
     enum class Mode { OVERWORLD, BATTLE, GIVE }
 
@@ -67,7 +68,21 @@ class BagScreen(
         }
     }
 
-    private fun close(item: String?, target: Int?) { pop(); onPick(item, target) }
+    private fun close(item: String?, target: Int?, move: Int = -1) { pop(); onPick(item, target, move) }
+
+    private fun chooseMove(id: String, slots: List<MoveSlot>, then: (Int) -> Unit) {
+        val boost = id == "ppup" || id == "ppmax"
+        if (!boost && id !in setOf("ether", "maxether", "leppaberry")) return then(-1)
+        val disabled = slots.indices.filterTo(mutableSetOf()) { i ->
+            val slot = slots[i]
+            if (boost) slot.ppUps >= 3 || dex.move(slot.id).noPPBoosts
+            else BagItemEffects.ppTarget(dex, slots, i) == null
+        }
+        if (disabled.size == slots.size) { game.say("It won't have any effect."); return }
+        val labels = slots.map { "${dex.move(it.id).name.take(17)} PP ${it.pp}/${it.maxPp(dex)}" }
+        push(Menu(game, labels, 8, 40, 240, onCancel = {}, disabled = disabled,
+            cursor = slots.indices.first { it !in disabled }, onSelect = then).apply { prompt = "Which move?" })
+    }
 
     private fun battleUse(id: String) {
         val d = dex.itemOrNull(id)
@@ -77,7 +92,9 @@ class BagScreen(
         }
         if (!BagItemEffects.isUsableInBattle(id)) { game.say("${ctx.state.playerName}: This isn't the time to use that!"); return }
         if (BagItemEffects.needsTarget(id)) {
-            push(PartyScreen(game, ctx, PartyScreen.Mode.CHOOSE, null, false, null, "Use on which POKéMON?") { t -> if (t != null) close(id, t) })
+            push(PartyScreen(game, ctx, PartyScreen.Mode.CHOOSE, null, false, null, "Use on which POKéMON?") { t ->
+                if (t != null) chooseMove(id, requireNotNull(battle).player.mons[t].moveSlots) { close(id, t, it) }
+            })
         } else close(id, battle?.player?.mons?.indexOf(battle.player.active))
     }
 
@@ -129,24 +146,27 @@ class BagScreen(
         if (!field.needsTarget(id)) { game.say("${ctx.state.playerName}: This isn't the time to use that!"); return }
         push(PartyScreen(game, ctx, PartyScreen.Mode.CHOOSE, null, false, null, "Use on which POKéMON?") { t ->
             val mon = t?.let { ctx.state.party[it] } ?: return@PartyScreen
-            val r = field.useOn(mon, id)
-            if (!r.ok) { game.say(r.message); return@PartyScreen }
-            if (r.consumed) ctx.state.removeItem(id)
-            if (id in setOf("hpup", "protein", "iron", "calcium", "zinc", "carbos") || id.endsWith("potion") || r.message.isNotEmpty()) game.audio.playSfx("heal")
-            val evolveTo = r.evolveTo
-            val teach = r.teach
-            val afterMoves: () -> Unit = {
-                // Stones and the Linking Cord are spent only if the evolution completes; B-cancel keeps the item.
-                if (evolveTo != null) push(EvolutionScreen(game, ctx, mon, evolveTo, spendOnEvolve = id.takeIf { r.consumeOnEvolve }) {})
-            }
-            when {
-                teach != null -> MoveLearnFlow.offer(game, ctx, mon, teach) {}
-                r.newMoves.isNotEmpty() -> game.say(r.message) {
-                    fun next(i: Int) { if (i >= r.newMoves.size) afterMoves() else MoveLearnFlow.offer(game, ctx, mon, r.newMoves[i]) { next(i + 1) } }
-                    next(0)
+            chooseMove(id, mon.moves) { index ->
+                val before = mon.level
+                val r = field.useOn(mon, id, index)
+                if (!r.ok) { game.say(r.message); return@chooseMove }
+                if (r.consumed) ctx.state.removeItem(id)
+                if (id in setOf("hpup", "protein", "iron", "calcium", "zinc", "carbos") || id.endsWith("potion") || r.message.isNotEmpty()) game.audio.playSfx("heal")
+                val teach = r.teach
+                val afterMoves: () -> Unit = {
+                    // Stones and the Linking Cord are spent only if the evolution completes; B-cancel keeps the item.
+                    val evolveTo = if (mon.level > before) ctx.pendingEvolutions(listOf(t), ow?.map).firstOrNull()?.second else r.evolveTo
+                    if (evolveTo != null) push(EvolutionScreen(game, ctx, mon, evolveTo, spendOnEvolve = id.takeIf { r.consumeOnEvolve }) {})
                 }
-                r.message.isEmpty() -> afterMoves()
-                else -> game.say(r.message) { afterMoves() }
+                when {
+                    teach != null -> MoveLearnFlow.offer(game, ctx, mon, teach) {}
+                    r.newMoves.isNotEmpty() -> game.say(r.message) {
+                        fun next(i: Int) { if (i >= r.newMoves.size) afterMoves() else MoveLearnFlow.offer(game, ctx, mon, r.newMoves[i]) { next(i + 1) } }
+                        next(0)
+                    }
+                    r.message.isEmpty() -> afterMoves()
+                    else -> game.say(r.message) { afterMoves() }
+                }
             }
         })
     }

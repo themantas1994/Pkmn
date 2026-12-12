@@ -13,7 +13,7 @@ data class FieldItemResult(
     val consumed: Boolean = ok,
     /** Species to evolve into (evolution items, Linking Cord, Rare Candy level-ups). */
     val evolveTo: String? = null,
-    /** Moves to offer after a level gain (Rare Candy). */
+    /** Moves to offer after a level gain (Rare Candy or Exp. Candy). */
     val newMoves: List<String> = emptyList(),
     /** TM move to teach. */
     val teach: String? = null,
@@ -28,6 +28,8 @@ data class FieldItemResult(
 class FieldItems(private val ctx: GameContext) {
     private val dex = ctx.dex
 
+    private val candies = mapOf("expcandyxs" to 100, "expcandys" to 800, "expcandym" to 3000,
+        "expcandyl" to 10000, "expcandyxl" to 30000)
     private val vitamins = mapOf("hpup" to Stat.HP, "protein" to Stat.ATK, "iron" to Stat.DEF, "calcium" to Stat.SPA, "zinc" to Stat.SPD, "carbos" to Stat.SPE)
     /** EV-reducing berries (Generation VIII+: -10 EVs) and they raise friendship. */
     private val evBerries = mapOf("pomegberry" to Stat.HP, "kelpsyberry" to Stat.ATK, "qualotberry" to Stat.DEF, "hondewberry" to Stat.SPA,
@@ -49,13 +51,24 @@ class FieldItems(private val ctx: GameContext) {
 
     /** Whether the item is used on a party member (vs. used directly, like Repel). */
     fun needsTarget(item: String): Boolean = item.startsWith("tm:") || item in BagItemEffects.healing || item in vitamins || item in feathers || item in evBerries ||
-        item in setOf("ether", "maxether", "elixir", "maxelixir", "ppup", "ppmax", "rarecandy", "linkingcord", "abilitycapsule", "abilitypatch") ||
+        item in candies || item in setOf("ether", "maxether", "leppaberry", "elixir", "maxelixir", "ppup", "ppmax", "rarecandy", "linkingcord", "abilitycapsule", "abilitypatch") ||
         item.endsWith("mint") || dex.itemOrNull(item)?.category == ItemCategory.EVOLUTION || isEvolutionItem(item)
 
     private fun isEvolutionItem(item: String) = dex.species.values.any { sp -> sp.evolutions.any { it.item == item && it.method == pkmn.engine.data.EvolutionMethod.USE_ITEM } }
 
     /** Items used without a target. Returns null if the item is not usable this way. */
     fun useDirect(item: String): FieldItemResult? = when (item) {
+        "sacredash" -> {
+            val fainted = ctx.state.party.filter { it.isFainted }
+            for (mon in fainted) {
+                mon.hp = mon.maxHp(dex)
+                mon.fainted = false
+                mon.status = null
+                mon.sleepTurns = 0
+            }
+            if (fainted.isEmpty()) FieldItemResult(false, "It won't have any effect.")
+            else FieldItemResult(true, "All fainted POKéMON were revived!")
+        }
         "repel" -> repel(100); "superrepel" -> repel(200); "maxrepel" -> repel(250)
         else -> null
     }
@@ -89,11 +102,20 @@ class FieldItems(private val ctx: GameContext) {
             if (st != null && st in h.cures) { mon.status = null; mon.sleepTurns = 0; if (msg.isEmpty()) msg = "$name was cured."; did = true }
             return if (did) FieldItemResult(true, msg) else FieldItemResult(false, "It won't have any effect.")
         }
+        candies[item]?.let { amount ->
+            val cap = minOf(100, ctx.levelCap())
+            if (mon.isFainted || mon.level >= cap) return FieldItemResult(false, "It won't have any effect.")
+            val gain = minOf(amount, mon.species(dex).growthRate.expForLevel(cap) - mon.exp)
+            if (gain <= 0) return FieldItemResult(false, "It won't have any effect.")
+            val ups = ctx.progression.addExp(mon, gain)
+            if (ups.isEmpty()) return FieldItemResult(true, "$name gained $gain Exp. Points!")
+            val evo = ctx.pendingEvolutions(listOf(ctx.state.party.indexOf(mon)), null).firstOrNull()?.second
+            return FieldItemResult(true, "$name grew to Lv. ${mon.level}!", evolveTo = evo, newMoves = ups.flatMap { it.newMoves })
+        }
         when (item) {
-            "ether", "maxether" -> {
-                val slot = mon.moves.getOrNull(moveIndex) ?: mon.moves.minByOrNull { it.pp - it.maxPp(dex) } ?: return FieldItemResult(false, "It won't have any effect.")
+            "ether", "maxether", "leppaberry" -> {
+                val slot = BagItemEffects.ppTarget(dex, mon.moves, moveIndex) ?: return FieldItemResult(false, "It won't have any effect.")
                 val max = slot.maxPp(dex)
-                if (slot.pp >= max) return FieldItemResult(false, "It won't have any effect.")
                 slot.pp = if (item == "maxether") max else minOf(max, slot.pp + 10)
                 return FieldItemResult(true, "PP was restored.")
             }
@@ -103,9 +125,9 @@ class FieldItems(private val ctx: GameContext) {
                 return if (did) FieldItemResult(true, "PP was restored.") else FieldItemResult(false, "It won't have any effect.")
             }
             "ppup", "ppmax" -> {
-                val slot = mon.moves.getOrNull(moveIndex) ?: mon.moves.firstOrNull { it.ppUps < 3 && dex.moveOrNull(it.id)?.noPPBoosts != true }
-                    ?: return FieldItemResult(false, "It won't have any effect.")
-                if (slot.ppUps >= 3) return FieldItemResult(false, "It won't have any effect.")
+                val slot = if (moveIndex == -1) mon.moves.firstOrNull { it.ppUps < 3 && dex.moveOrNull(it.id)?.noPPBoosts != true }
+                    else mon.moves.getOrNull(moveIndex)
+                if (slot == null || slot.ppUps >= 3 || dex.move(slot.id).noPPBoosts) return FieldItemResult(false, "It won't have any effect.")
                 val before = slot.maxPp(dex)
                 slot.ppUps = if (item == "ppmax") 3 else slot.ppUps + 1
                 slot.pp += slot.maxPp(dex) - before

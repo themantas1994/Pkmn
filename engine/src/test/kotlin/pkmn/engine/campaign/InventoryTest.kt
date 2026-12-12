@@ -6,6 +6,7 @@ import pkmn.engine.battle.Choice
 import pkmn.engine.data.DirectoryContentSource
 import pkmn.engine.data.EvolutionMethod
 import pkmn.engine.save.GameState
+import pkmn.engine.mon.MoveSlot
 import pkmn.engine.world.FieldMove
 import pkmn.engine.world.ScriptParser
 import pkmn.engine.world.ScriptVM
@@ -26,6 +27,103 @@ class InventoryTest {
     }
 
     private fun drive(vm: ScriptVM) { while (true) { val r = vm.next() ?: break; if (r.blocking) vm.resume(0) } }
+
+    @Test
+    fun `all candy sizes grant the expected experience and multiple levels offer moves and evolution`() {
+        val c = withParty("bulbasaur", level = 5)
+        val field = FieldItems(c)
+        val mon = c.state.party.single()
+        for ((size, exp) in listOf("xs" to 100, "s" to 800, "m" to 3000, "l" to 10000, "xl" to 30000)) {
+            val item = "expcandy$size"
+            assertTrue(field.needsTarget(item))
+            val before = mon.exp
+            val level = mon.level
+            val result = field.useOn(mon, item)
+            assertTrue(result.ok && result.consumed)
+            assertEquals(before + exp, mon.exp)
+            assertEquals((level + 1..mon.level).flatMap { c.progression.movesLearnedAt("bulbasaur", it) }, result.newMoves)
+            if (size == "l") {
+                assertTrue(mon.level > level + 1)
+                assertTrue(result.newMoves.isNotEmpty())
+                assertEquals("ivysaur", result.evolveTo)
+            }
+        }
+        val level = mon.level
+        val partial = field.useOn(mon, "expcandyxs")
+        assertTrue(partial.ok)
+        assertEquals(level, mon.level)
+        assertNull(partial.evolveTo)
+    }
+
+    @Test
+    fun `candy stops at the challenge cap and rejects capped and fainted targets`() {
+        val c = withParty("pikachu", level = 5)
+        c.state.options.difficulty = 2
+        val mon = c.state.party.single()
+        val field = FieldItems(c)
+        mon.hp = 0
+        assertFalse(field.useOn(mon, "expcandyxl").consumed)
+        mon.hp = 1
+        assertTrue(field.useOn(mon, "expcandyxl").consumed)
+        assertEquals(c.levelCap(), mon.level)
+        assertEquals(mon.species(dex).growthRate.expForLevel(c.levelCap()), mon.exp)
+        assertFalse(field.useOn(mon, "expcandyxs").consumed)
+    }
+
+    @Test
+    fun `one Sacred Ash revives only the fainted party members and preserves PP`() {
+        val c = withParty("pikachu", "ditto", "eevee")
+        val party = c.state.party
+        party.first().hp = 3
+        party.drop(1).forEach { it.hp = 0; it.fainted = true; it.moves.first().pp = 0 }
+        val field = FieldItems(c)
+        assertTrue(assertNotNull(field.useDirect("sacredash")).consumed)
+        assertEquals(3, party.first().hp)
+        for (mon in party.drop(1)) {
+            assertFalse(mon.isFainted)
+            assertEquals(mon.maxHp(dex), mon.hp)
+            assertEquals(0, mon.moves.first().pp)
+        }
+        assertFalse(assertNotNull(field.useDirect("sacredash")).consumed)
+    }
+
+    @Test
+    fun `single move PP restorers skip full moves and charge once in battle`() {
+        for (id in listOf("ether", "maxether", "leppaberry")) {
+            val c = withParty("pikachu")
+            c.state.addItem(id, 2)
+            val b = battleOf(c)
+            val slots = mutableListOf(MoveSlot("thunderbolt", 7), MoveSlot("fireblast", 5))
+            b.player.mons.first().moveSlots = slots
+            for (index in listOf(1, 7, -2)) assertNotNull(b.choose(b.player, Choice.UseItem(id, 0, index)))
+            assertTrue(c.settleBattleItems(b).isEmpty())
+            assertNull(b.choose(b.player, Choice.UseItem(id, 0)))
+            b.advance()
+            assertEquals(listOf(15, 5), slots.map { it.pp })
+            assertEquals(listOf(id), c.settleBattleItems(b))
+            assertNotNull(b.choose(b.player, Choice.UseItem(id, 0)))
+            assertTrue(c.settleBattleItems(b).isEmpty())
+            assertEquals(1, c.state.itemCount(id))
+        }
+    }
+
+    @Test
+    fun `field PP restorers respect explicit choices and leave full or invalid selections alone`() {
+        val c = withParty("pikachu")
+        val field = FieldItems(c)
+        val mon = c.state.party.first()
+        for (id in listOf("ether", "maxether", "leppaberry")) {
+            assertTrue(field.needsTarget(id))
+            mon.moves.clear()
+            mon.moves.addAll(listOf(MoveSlot("thunderbolt", 1), MoveSlot("fireblast", 0)))
+            assertTrue(field.useOn(mon, id, 1).consumed)
+            assertFalse(field.useOn(mon, id, 1).consumed)
+            assertFalse(field.useOn(mon, id, 8).consumed)
+            assertEquals(listOf(1, 5), mon.moves.map { it.pp })
+            assertTrue(field.useOn(mon, id).consumed)
+            assertEquals(if (id == "maxether") 15 else 11, mon.moves.first().pp)
+        }
+    }
 
     // ---------------------------------------------------------------- IT-1: battle items
 
