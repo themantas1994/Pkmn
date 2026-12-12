@@ -522,8 +522,13 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
                     if (i == hostList.selectedRow) r.cursor(18, y)
                 }
                 if (hosts.isEmpty()) r.text(if (browser?.listening == false) "Can't search on this device." else "Searching...", 32, 50)
-                r.text("None found? Go back and use", 16, 156, small = true)
-                r.text("JOIN WITH A CODE.", 16, 168, small = true)
+                if (browser?.incompatibleNearby == true) {
+                    r.text("Different Link version nearby.", 16, 156, small = true)
+                    r.text("Update both games.", 16, 168, small = true)
+                } else {
+                    r.text("None found? Go back and use", 16, 156, small = true)
+                    r.text("JOIN WITH A CODE.", 16, 168, small = true)
+                }
                 r.text("A: JOIN  B: BACK", 16, 200, small = true)
             }
             Stage.HOSTING -> {

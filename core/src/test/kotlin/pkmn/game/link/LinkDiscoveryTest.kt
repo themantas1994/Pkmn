@@ -12,6 +12,20 @@ class LinkDiscoveryTest {
         assertEquals(listOf("127.0.0.1"), LocalAddresses.eligible(emptyList()))
     }
 
+    @Test fun incompatibleHostsExplainTheMismatchUntilTheyExpire() {
+        var now = 0L
+        val browser = LinkDiscovery.Browser({ now }, listen = false)
+        val old = LinkDiscovery.announcement("ARI", "TRADE", 47840)
+            .replace("proto=${LinkProtocol.VERSION}", "proto=1")
+        browser.receive(old, "8.8.8.8")
+        assertFalse(browser.incompatibleNearby)
+        browser.receive(old, "192.168.0.2")
+        assertTrue(browser.incompatibleNearby)
+        assertTrue(browser.hosts.isEmpty())
+        now += LinkDiscovery.STALE_MS
+        assertFalse(browser.incompatibleNearby)
+    }
+
     @Test fun multipleInterfaces() {
         var now = 0L
         val b = LinkDiscovery.Browser({ now }, listen = false)

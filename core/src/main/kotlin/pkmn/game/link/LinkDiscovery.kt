@@ -46,15 +46,16 @@ object LinkDiscovery {
      * Parses an announcement from [address]; null for anything else, another protocol version, a bad port or an
      * address outside the local network.
      */
-    fun parse(text: String, address: String, nowMs: Long): Host? {
+    fun parse(text: String, address: String, nowMs: Long, onMismatch: () -> Unit = {}): Host? {
         val lines = text.split('\n')
         if (lines.firstOrNull() != MAGIC || text.length > 512) return null
         val f = lines.drop(1).mapNotNull { l -> l.indexOf('=').takeIf { it > 0 }?.let { l.substring(0, it) to l.substring(it + 1) } }.toMap()
-        if (f["proto"]?.toIntOrNull() != LinkProtocol.VERSION) return null
+        val version = f["proto"]?.toIntOrNull() ?: return null
         val port = f["port"]?.toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
         val name = f["name"]?.takeIf { n -> n.isNotBlank() && n.length <= LinkProtocol.MAX_NAME && n.none { it.isISOControl() } } ?: return null
         val mode = f["mode"]?.takeIf { it == "BATTLE" || it == "TRADE" } ?: return null
         if (!LinkAddress.isLocal(address)) return null
+        if (version != LinkProtocol.VERSION) { onMismatch(); return null }
         val session = f["session"]?.takeIf { it.length in 1..36 && it.all { c -> c.isLetterOrDigit() || c == '-' } }
         return Host(name, mode, address, port, nowMs, session)
     }
@@ -117,6 +118,14 @@ object LinkDiscovery {
     class Browser(private val clock: () -> Long = System::currentTimeMillis, listen: Boolean = true) : Closeable {
         @Volatile private var open = true
         private val seen = mutableMapOf<String, Host>()
+        @Volatile private var incompatibleUntil = 0L
+        val incompatibleNearby get() = clock() < incompatibleUntil
+
+        internal fun receive(text: String, address: String) {
+            val now = clock()
+            parse(text, address, now) { incompatibleUntil = now + STALE_MS }?.let { record(it) }
+        }
+
         /** False when the discovery port could not be opened (another program has it): only the typed code works. */
         @Volatile var listening = true
             private set
@@ -168,7 +177,7 @@ object LinkDiscovery {
                         val p = DatagramPacket(buf, buf.size)
                         sock.receive(p)
                         val addr = p.address.hostAddress ?: continue
-                        parse(String(p.data, 0, p.length, Charsets.UTF_8), addr, clock())?.let { record(it) }
+                        receive(String(p.data, 0, p.length, Charsets.UTF_8), addr)
                     } catch (_: java.net.SocketTimeoutException) {
                     } catch (_: java.io.IOException) { Thread.sleep(250) } // a network change: keep going
                 }

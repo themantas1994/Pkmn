@@ -111,7 +111,11 @@ In one step, `acquire`:
 
 Calling it twice for the same individual (same `uid`) changes nothing.
 
-The game saves immediately, then shows:
+Ordinary captures save immediately. Scheduled encounters record the encounter and caught flags before that save.
+For a scripted encounter, the game finishes the script first so its flags and rewards are saved with the catch.
+Closing before the script finishes returns to the previous save. Once the catch is saved, the game shows the following
+screens in order.
+
 - **A new species:** "X's data was newly registered in the POKéDEX!", then the Pokédex entry: number, name, category,
   types, sprite, height, weight and description. A, B or Back closes it.
 - **A repeat:** a one-line summary, which mentions a newly recorded form. The full entry stays available from the
