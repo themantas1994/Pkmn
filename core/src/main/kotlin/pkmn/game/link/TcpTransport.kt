@@ -12,6 +12,7 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * A [LinkTransport] over one TCP connection (IPv4, local network, `java.net` only). A reader thread splits the byte
@@ -102,14 +103,34 @@ class TcpTransport(private val socket: Socket, private val post: (Runnable) -> U
         private const val CLOSE_GRACE_MS = 1500L
         private inline fun quietly(f: () -> Unit) { try { f() } catch (_: Exception) {} }
 
+        // The game can cancel after the network thread queues a callback. Check on the
+        // game thread before touching the socket or handing it to a new lobby.
+        private fun deliver(socket: Socket, cancelled: AtomicBoolean, post: (Runnable) -> Unit,
+                            ready: (TcpTransport) -> Unit, onError: (String) -> Unit) {
+            post {
+                if (cancelled.get()) { quietly { socket.close() }; return@post }
+                val transport = try { TcpTransport(socket, post) } catch (e: IOException) {
+                    quietly { socket.close() }
+                    onError("Connection closed: ${e.message}")
+                    return@post
+                }
+                ready(transport)
+            }
+        }
+
         /**
          * Accepts exactly one connection on [port] (all IPv4 interfaces) in the background, then stops listening.
          * [onAccepted] and [onError] run on the game thread through [post]. Close the result to stop waiting.
          */
         fun listen(port: Int, post: (Runnable) -> Unit = { r -> Gdx.app.postRunnable(r) }, onAccepted: (TcpTransport) -> Unit, onError: (String) -> Unit): Listener {
+            val cancelled = AtomicBoolean()
+            fun report(message: String) = post { if (!cancelled.get()) onError(message) }
             val server = try {
                 ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), port), 1) }
-            } catch (e: IOException) { post { onError("Can't listen on port $port: ${e.message}") }; return Listener(0) {} }
+            } catch (e: IOException) {
+                report("Can't listen on port $port: ${e.message}")
+                return Listener(0) { cancelled.set(true) }
+            }
             Thread({
                 try {
                     // Only a device on a local network may join; anything else is dropped and the host keeps waiting.
@@ -117,27 +138,27 @@ class TcpTransport(private val socket: Socket, private val post: (Runnable) -> U
                         val s = server.accept()
                         if (!LinkAddress.isLocal(s.inetAddress.hostAddress ?: "")) { quietly { s.close() }; continue }
                         quietly { server.close() }
-                        post { onAccepted(TcpTransport(s, post)) }
+                        deliver(s, cancelled, post, onAccepted, onError)
                         break
                     }
                 } catch (e: IOException) {
-                    if (!server.isClosed) post { onError("Listening failed: ${e.message}") }
+                    if (!server.isClosed) report("Listening failed: ${e.message}")
                 } finally { quietly { server.close() } }
             }, "link-accept").apply { isDaemon = true; start() }
-            return Listener(server.localPort) { quietly { server.close() } }
+            return Listener(server.localPort) { cancelled.set(true); quietly { server.close() } }
         }
 
         /** Connects to [host]:[port] in the background. [onConnected] and [onError] run on the game thread through [post]. Close the result to give up. */
         fun connect(host: String, port: Int, timeoutMs: Int = 5000, post: (Runnable) -> Unit = { r -> Gdx.app.postRunnable(r) }, onConnected: (TcpTransport) -> Unit, onError: (String) -> Unit): Closeable {
             val s = Socket()
-            val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+            val cancelled = AtomicBoolean()
             Thread({
                 try {
                     s.connect(InetSocketAddress(InetAddress.getByName(host), port), timeoutMs)
-                    post { onConnected(TcpTransport(s, post)) }
+                    deliver(s, cancelled, post, onConnected, onError)
                 } catch (e: IOException) {
                     quietly { s.close() }
-                    if (!cancelled.get()) post { onError("Couldn't connect to $host: ${e.message ?: e.javaClass.simpleName}") }
+                    post { if (!cancelled.get()) onError("Couldn't connect to $host: ${e.message ?: e.javaClass.simpleName}") }
                 }
             }, "link-connect").apply { isDaemon = true; start() }
             return Closeable { cancelled.set(true); quietly { s.close() } }

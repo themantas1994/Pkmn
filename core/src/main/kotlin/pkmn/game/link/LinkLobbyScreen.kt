@@ -20,6 +20,7 @@ import pkmn.game.input.Button
 import pkmn.game.input.InputState
 import pkmn.game.overworld.OverworldScreen
 import pkmn.game.ui.ask
+import pkmn.game.screens.KeyboardLayout
 import pkmn.game.screens.NameInputScreen
 import pkmn.game.screens.Screen
 import java.io.Closeable
@@ -82,6 +83,7 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
     private var hostModeApplied = false
     private var announcer: LinkDiscovery.Announcer? = null
     private var browser: LinkDiscovery.Browser? = null
+    private var hostList = HostList()
     /** "Three against three": the team indices picked so far, in battle order. */
     private val picks = ArrayList<Int>()
     /** A reconnect attempt in progress (listen or connect) during a link battle's grace period. */
@@ -96,7 +98,7 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
     private val menuItems get() = listOfNotNull("HOST A GAME", "FIND A HOST", "JOIN WITH A CODE", "JOIN BY ADDRESS", UNFINISHED.takeIf { ctx.state.pendingTrade != null }, "CANCEL")
 
     override fun debugState(): String = "lobby=$stage menu=${menuItems.getOrNull(cursor)?.replace(' ', '_')} connected=${session?.connected == true} mode=${if (session?.trade == true) "TRADE" else "BATTLE"}" +
-        " preset=${session?.preset?.name} hosts=${browser?.hosts?.size ?: 0} pick=${when { battle?.awaitingLocalPick == true -> "LOCAL"; battle?.awaitingRemotePick == true -> "REMOTE"; else -> "NONE" }}" +
+        " preset=${session?.preset?.name} hosts=${if (stage == Stage.BROWSING) hostList.size else 0} pick=${when { battle?.awaitingLocalPick == true -> "LOCAL"; battle?.awaitingRemotePick == true -> "REMOTE"; else -> "NONE" }}" +
         " reconnecting=${battle?.reconnecting == true}"
 
     override fun onEnter() {
@@ -105,7 +107,7 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
     }
 
     private fun beginBrowse() {
-        stage = Stage.BROWSING; cursor = 0; notice = null
+        stage = Stage.BROWSING; cursor = 1; hostList = HostList(); notice = null
         browser?.close(); browser = LinkDiscovery.Browser()
     }
 
@@ -155,7 +157,8 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
     }
 
     private fun askCode(manual: Boolean) {
-        game.push(NameInputScreen(game, if (manual) "HOST'S ADDRESS?" else "HOST'S CODE?", "", if (manual) 21 else LinkAddress.CODE_LENGTH, onCancel = {}) { text ->
+        game.push(NameInputScreen(game, if (manual) "HOST'S ADDRESS?" else "HOST'S CODE?", "", if (manual) 21 else LinkAddress.CODE_LENGTH,
+            onCancel = {}, layout = if (manual) KeyboardLayout.ADDRESS else KeyboardLayout.LINK_CODE) { text ->
             val ep = LinkAddress.parse(text)
             val shapeOk = ep != null && ('.' in text.trim()) == manual
             if (ep == null || !shapeOk) notice = if (manual) "That isn't an address like 192.168.0.7." else "That isn't a valid code."
@@ -247,12 +250,13 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
 
     /** The hosts discovery found: A joins the one under the cursor, B goes back (the typed code stays in the menu). */
     private fun updateBrowsing(input: InputState) {
-        val hosts = browser?.hosts.orEmpty()
         if (input.justPressed(Button.B)) { stopDiscovery(); stage = Stage.MENU; cursor = 1; return }
-        if (hosts.isEmpty()) { cursor = 0; return }
-        cursor = cursor.coerceIn(0, hosts.size - 1)
-        if (input.repeat(Button.UP)) cursor = (cursor + hosts.size - 1) % hosts.size
-        if (input.repeat(Button.DOWN)) cursor = (cursor + 1) % hosts.size
+        val hosts = browser?.hosts.orEmpty()
+        val previous = hostList.selected
+        hostList.refresh(hosts)
+        if (hosts.isEmpty()) return
+        if (input.repeat(Button.UP)) hostList.move(-1)
+        if (input.repeat(Button.DOWN)) hostList.move(1)
         val a = auto
         if (a != null && a.discover) {
             // Automation waits a moment so a script can capture the list.
@@ -260,7 +264,13 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
             if (++autoFramesBrowse > AUTO_LOBBY_FRAMES) beginJoin(LinkEndpoint(h.address, h.port))
             return
         }
-        if (input.justPressed(Button.A)) { game.audio.playSfx("menu_select"); val h = hosts[cursor]; beginJoin(LinkEndpoint(h.address, h.port)) }
+        if (input.justPressed(Button.A)) {
+            val h = hostList.selected ?: return
+            // A disappearing row must never turn a press into a join to a different host.
+            if (previous?.key != h.key) return
+            game.audio.playSfx("menu_select")
+            beginJoin(LinkEndpoint(h.address, h.port))
+        }
     }
 
     private fun updateLobby(input: InputState) {
@@ -471,12 +481,12 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
             }
             Stage.UNFINISHED -> { drawUnfinished(r); return }
             Stage.BROWSING -> {
-                val hosts = browser?.hosts.orEmpty()
+                val hosts = hostList.visible
                 r.text("Games on this network:", 16, 30, small = true)
-                hosts.take(6).forEachIndexed { i, h ->
+                hosts.forEachIndexed { i, h ->
                     val y = 46 + i * 18
                     r.text(h.name.take(12), 32, y); r.text(h.mode, 140, y, small = true); r.text(h.address, 140, y + 9, small = true)
-                    if (i == cursor) r.cursor(18, y)
+                    if (i == hostList.selectedRow) r.cursor(18, y)
                 }
                 if (hosts.isEmpty()) r.text(if (browser?.listening == false) "Can't search on this device." else "Searching...", 32, 50)
                 r.text("None found? Go back and use", 16, 156, small = true)

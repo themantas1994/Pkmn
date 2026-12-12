@@ -165,14 +165,22 @@ class IntroScreen(game: PkmnGame) : Screen(game) {
     }
 }
 
-/** On-screen keyboard for naming (works with touch D-pad and keyboard arrows). */
+enum class KeyboardLayout(val rows: List<String>) {
+    NAME(listOf("ABCDEFGHI", "JKLMNOPQR", "STUVWXYZ ", "abcdefghi", "jklmnopqr", "stuvwxyz.", "012345678", "-'!?♂♀é,&")),
+    LINK_CODE(pkmn.engine.link.LinkAddress.ALPHABET.chunked(8)),
+    ADDRESS(listOf("123456", "7890.:")),
+}
+
 /**
  * Name entry keyboard. B deletes a character; with [onCancel] set, B on an empty name (or Android Back) cancels.
  * END (or START) confirms; an empty name is refused.
  */
 class NameInputScreen(game: PkmnGame, private val title: String, initial: String, private val maxLen: Int = 10,
-                      private val onCancel: (() -> Unit)? = null, private val onDone: (String) -> Unit) : Screen(game) {
-    private val rows = listOf("ABCDEFGHI", "JKLMNOPQR", "STUVWXYZ ", "abcdefghi", "jklmnopqr", "stuvwxyz.", "0123456789".take(9), "-'!?♂♀é,&")
+                      private val onCancel: (() -> Unit)? = null, layout: KeyboardLayout = KeyboardLayout.NAME,
+                      private val onDone: (String) -> Unit) : Screen(game) {
+    private val rows = layout.rows
+    private val columns = rows.first().length
+    private val deleteSelected get() = cx < columns / 2
     private var cx = 0
     private var cy = 0
     private var text = StringBuilder(initial)
@@ -182,15 +190,15 @@ class NameInputScreen(game: PkmnGame, private val title: String, initial: String
     override fun update(dt: Float, input: InputState) {
         if (input.repeat(Button.UP)) cy = (cy - 1 + rows.size + 1) % (rows.size + 1)
         if (input.repeat(Button.DOWN)) cy = (cy + 1) % (rows.size + 1)
-        if (input.repeat(Button.LEFT)) cx = (cx - 1 + 9) % 9
-        if (input.repeat(Button.RIGHT)) cx = (cx + 1) % 9
-        if (input.justPressed(Button.START)) finish()
+        if (input.repeat(Button.LEFT)) cx = (cx - 1 + columns) % columns
+        if (input.repeat(Button.RIGHT)) cx = (cx + 1) % columns
+        if (input.justPressed(Button.START)) { finish(); return }
         if (input.justPressed(Button.B)) {
             if (text.isNotEmpty()) text.deleteCharAt(text.length - 1)
             else if (onCancel != null) { cancel(); return }
         }
         if (input.justPressed(Button.A)) {
-            if (bottom) { if (cx < 4) { if (text.isNotEmpty()) text.deleteCharAt(text.length - 1) } else finish() }
+            if (bottom) { if (deleteSelected) { if (text.isNotEmpty()) text.deleteCharAt(text.length - 1) } else finish() }
             else if (text.length < maxLen) {
                 val ch = rows[cy][cx]
                 if (!(ch == ' ' && text.isEmpty())) text.append(ch)
@@ -219,7 +227,7 @@ class NameInputScreen(game: PkmnGame, private val title: String, initial: String
         r.text("DEL", 40, 64 + rows.size * 16)
         r.text("END", 150, 64 + rows.size * 16)
         if (onCancel != null && text.isEmpty()) r.text("B: BACK", 196, 10, small = true)
-        if (bottom) r.cursor(if (cx < 4) 30 else 140, 64 + rows.size * 16) else r.cursor(22 + cx * 22, 64 + cy * 16)
+        if (bottom) r.cursor(if (deleteSelected) 30 else 140, 64 + rows.size * 16) else r.cursor(22 + cx * 22, 64 + cy * 16)
     }
 }
 

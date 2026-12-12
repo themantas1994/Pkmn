@@ -98,9 +98,19 @@ class SaveManager(
     @Synchronized
     fun save(state: GameState): SaveResult {
         dir.mkdirs()
-        val mainCopy = inspect(main)
-        newestUnsupported(listOf(mainCopy, inspect(tmp), inspect(backup)))?.let { v ->
+        var mainCopy = inspect(main)
+        val recovered = inspect(tmp)
+        newestUnsupported(listOf(mainCopy, recovered, inspect(backup)))?.let { v ->
             return SaveResult.Refused("A save from a newer game version (v$v) exists; update the game to keep playing it.")
+        }
+        // The temporary file may still be the newest (or only) complete save. Finish that
+        // interrupted write before opening the next one. A promotion failure must leave tmp
+        // outside the cleanup handler below, so the next load can still recover it.
+        if (recovered is Copy.Valid && decodes(recovered.env)) {
+            rotateMain(mainCopy)
+            replace(tmp, main)
+            syncDir()
+            mainCopy = recovered
         }
         val payload = json.encodeToJsonElement(GameState.serializer(), state)
         val payloadText = json.encodeToString(JsonElement.serializer(), payload)
@@ -118,11 +128,7 @@ class SaveManager(
             // Verify what we wrote before replacing the good save.
             check(inspect(tmp) is Copy.Valid) { "Save verification failed" }
             testFault?.invoke("tmp-written")
-            if (main.exists()) {
-                // Only a save that would load may become the backup; a damaged main is kept aside instead.
-                if (mainCopy is Copy.Valid && decodes(mainCopy.env)) replace(main, backup)
-                else replace(main, File(dir, main.name + ".corrupt-" + System.currentTimeMillis()))
-            }
+            rotateMain(mainCopy)
             testFault?.invoke("main-moved")
             replace(tmp, main)
             testFault?.invoke("replaced")
@@ -207,6 +213,12 @@ class SaveManager(
         LoadResult.Ok(state, fromBackup, if (env.version != currentVersion) env.version else null, warnings, notices, state.pendingTrade)
     } catch (e: Exception) {
         LoadResult.Failed("Could not decode save: ${e.message}", emptyList())
+    }
+
+    private fun rotateMain(copy: Copy) {
+        if (!main.exists()) return
+        if (copy is Copy.Valid && decodes(copy.env)) replace(main, backup)
+        else replace(main, File(dir, main.name + ".corrupt-" + System.currentTimeMillis()))
     }
 
     /** Atomically replaces [dst] with [src] (rename; falls back to a copy where rename cannot replace, e.g. Windows). */

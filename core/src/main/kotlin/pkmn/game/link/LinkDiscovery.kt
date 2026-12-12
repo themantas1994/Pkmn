@@ -32,7 +32,9 @@ object LinkDiscovery {
     private const val PERIOD_MS = 1_000L
 
     /** One host as the guest's list shows it. */
-    data class Host(val name: String, val mode: String, val address: String, val port: Int, val seenAtMs: Long)
+    data class Host(val name: String, val mode: String, val address: String, val port: Int, val seenAtMs: Long) {
+        val key get() = "$address:$port"
+    }
 
     /** The text of an announcement. Fields are `key=value` lines; unknown keys are ignored. */
     fun announcement(name: String, mode: String, port: Int): String =
@@ -161,5 +163,32 @@ object LinkDiscovery {
         }
 
         override fun close() { open = false }
+    }
+}
+
+/** One snapshot for input and drawing. The main menu keeps its own cursor. */
+internal class HostList {
+    private var hosts = emptyList<LinkDiscovery.Host>()
+    private var index = 0
+    private var first = 0
+    val size get() = hosts.size
+    val selected get() = hosts.getOrNull(index)
+    val visible get() = hosts.drop(first).take(6)
+    val selectedRow get() = index - first
+
+    fun refresh(next: List<LinkDiscovery.Host>) {
+        val key = selected?.key
+        hosts = next
+        val match = hosts.indexOfFirst { it.key == key }
+        select(if (match >= 0) match else index.coerceAtMost((size - 1).coerceAtLeast(0)))
+    }
+
+    fun move(delta: Int) {
+        if (size > 0) select((index + size + delta) % size)
+    }
+
+    private fun select(i: Int) {
+        index = i
+        first = first.coerceIn((index - 5).coerceAtLeast(0), index).coerceAtMost((size - 6).coerceAtLeast(0))
     }
 }

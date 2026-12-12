@@ -83,7 +83,7 @@ data class LinkEndpoint(val host: String, val port: Int)
  */
 object LinkAddress {
     const val DEFAULT_PORT = 47840
-    private const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     const val CODE_LENGTH = 7
 
     fun encode(ipv4: String): String? {
