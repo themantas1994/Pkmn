@@ -244,7 +244,7 @@
       "mechanic": "PP use, Struggle, PP Up/Max, Ethers/Elixirs",
       "status": "tested",
       "ruleset": "Gen IX",
-      "evidence": "BattleEdgeCaseTest Struggle; FieldItems",
+      "evidence": "BattleEdgeCaseTest Struggle, InventoryTest PP restorers",
       "note": ""
     },
     {
@@ -513,10 +513,10 @@
     },
     {
       "area": "Items, progression, world",
-      "mechanic": "Healing and status items in and out of battle",
+      "mechanic": "Healing and status items in and out of battle, Sacred Ash and Exp. Candy in the field",
       "status": "implemented",
       "ruleset": "Gen IX",
-      "evidence": "FieldItems, BagItemEffects",
+      "evidence": "FieldItems, BagItemEffects, InventoryTest",
       "note": "EV items and Mints are tested (StatFormulaTest); Potions etc. only in play-throughs"
     },
     {
@@ -617,7 +617,7 @@
     },
     {
       "area": "Saves",
-      "mechanic": "v1, v2, v3 and v4 golden fixtures in the historical schemas load through the migration chain; a v4 save is Unsupported for code that knows v3",
+      "mechanic": "Version 1–4 fixtures migrate to v5 with no pending evolution by default. A v4 reader refuses v5 saves",
       "status": "tested",
       "ruleset": "—",
       "evidence": "SaveFixturesTest",
@@ -697,7 +697,7 @@
     },
     {
       "area": "Link play",
-      "mechanic": "Link record on the trainer card: battles won, lost, drawn and void, link trades; stored in the save (inside v4, defaults to zero)",
+      "mechanic": "Link record on the trainer card: battles won, lost, drawn and void, link trades; stored in the save (since v4, defaults to zero)",
       "status": "tested",
       "ruleset": "—",
       "evidence": "LinkRecordTest (each result, a trade counts once per device, a failed commit does not count)",

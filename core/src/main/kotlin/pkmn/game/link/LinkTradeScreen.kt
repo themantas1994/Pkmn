@@ -115,9 +115,8 @@ class LinkTradeScreen(
             return
         }
         when (v) {
-            Phase.SYNC, Phase.WAIT_OFFER -> {}
             // Confirmed and waiting for the other player: B still backs out until this device has saved.
-            Phase.WAIT_CONFIRM -> if (input.justPressed(Button.B)) tx.cancel()
+            Phase.SYNC, Phase.WAIT_OFFER, Phase.WAIT_CONFIRM -> if (input.justPressed(Button.B)) tx.cancel()
             Phase.SAVING -> savingTicks++
             Phase.PICK -> updatePick(input)
             Phase.CONFIRM -> updateConfirm(input)
@@ -197,7 +196,7 @@ class LinkTradeScreen(
     override fun draw(r: Renderer) {
         r.rect(0, 0, Renderer.W, Renderer.H, Palette.WINDOW)
         when (val v = view()) {
-            Phase.SYNC -> { r.frame(0, 0, Renderer.W, Renderer.H); r.text("TRADE", 16, 10); r.text("Checking with ${tx.remoteName}...", 16, 40) }
+            Phase.SYNC -> { r.frame(0, 0, Renderer.W, Renderer.H); r.text("TRADE", 16, 10); r.text("Checking with ${tx.remoteName}...", 16, 40); r.text("B: CANCEL", 12, 200, small = true) }
             Phase.PICK -> drawPick(r)
             Phase.SCENE, Phase.MESSAGE -> drawScene(r)
             Phase.CLOSING -> { r.frame(0, 0, Renderer.W, Renderer.H); r.text("TRADE", 16, 10) }
@@ -205,7 +204,7 @@ class LinkTradeScreen(
                 drawOffers(r)
                 r.frame(0, 168, Renderer.W, 56)
                 when (v) {
-                    Phase.WAIT_OFFER -> r.text("Waiting for ${tx.remoteName.take(12)}...", 12, 184)
+                    Phase.WAIT_OFFER -> { r.text("Waiting for ${tx.remoteName.take(12)}...", 12, 180); r.text("B: CANCEL", 12, 200, small = true) }
                     Phase.CONFIRM -> {
                         r.text("CONFIRM", 32, 180); r.text("CANCEL", 32, 198); r.cursor(18, 180 + cursor.coerceIn(0, 1) * 18)
                         r.text("Trade these two?", 112, 188, small = true)

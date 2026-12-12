@@ -5,10 +5,42 @@ import pkmn.engine.link.*
 import kotlin.test.*
 
 class LobbySessionTest {
+    @Test
+    fun `idle lobbies survive while a silent peer times out on either side`() {
+        for (hostStops in listOf(true, false)) {
+            val (h, g, _) = pair()
+            run(h, g)
+            g.setReady(true)
+            repeat(60) { i -> h.pump(i * 3000L); g.pump(i * 3000L) }
+            assertTrue(h.guestReady && g.guestReady)
+            assertFalse(h.finished || g.finished)
+            val survivor = if (hostStops) g else h
+            repeat(8) { i -> survivor.pump(180000L + i * 3000L) }
+            assertNotNull(survivor.error)
+        }
+    }
+
+    @Test
+    fun `a heartbeat crossing start stays in the lobby`() {
+        val (h, g, wire) = pair()
+        run(h, g)
+        g.setReady(true); run(h, g)
+        g.pump(3000)
+        assertTrue(h.startBattle())
+        assertNull(h.start)
+        g.pump(3001)
+        val frame = FrameCodec.encode(Frame(0, Heartbeat))
+        wire.b.send(frame)
+        h.pump(3002)
+        assertNotNull(h.start)
+        assertContentEquals(frame, wire.a.receive())
+        assertNull(wire.b.receive())
+    }
+
     private fun pair(hostGim: Set<Gimmick> = setOf(Gimmick.MEGA, Gimmick.TERA), guestGim: Set<Gimmick> = setOf(Gimmick.MEGA, Gimmick.ZMOVE),
-                     guestVersion: String = "1", guestHash: String = "h", guestParty: Int = 3): Triple<LobbySession, LobbySession, LoopbackLink> {
+                     guestVersion: String = "1", guestHash: String = "h", guestParty: Int = 3, hostParty: Int = 6): Triple<LobbySession, LobbySession, LoopbackLink> {
         val l = LoopbackLink({ 0 })
-        val h = LobbySession(LinkRole.HOST, l.a, "HOST", "1", "h", hostGim, 6)
+        val h = LobbySession(LinkRole.HOST, l.a, "HOST", "1", "h", hostGim, hostParty)
         val g = LobbySession(LinkRole.GUEST, l.b, "GUEST", guestVersion, guestHash, guestGim, guestParty)
         return Triple(h, g, l)
     }
@@ -178,6 +210,21 @@ class LobbySessionTest {
         l.a.send(LobbyCodec.encode(LobbyStart(rules, false, trade = true)))
         g.pump(0)
         assertNull(g.error); assertTrue(g.start!!.trade)
+    }
+
+    @Test
+    fun `both screens explain insufficient parties before checking individual team members`() {
+        for ((h, g) in listOf(pair(hostParty = 2), pair(guestParty = 2))) {
+            run(h, g)
+            h.setPreset(LinkLobbyRules.Preset.THREE_VS_THREE)
+            run(h, g)
+            assertEquals("3 VS 3 needs three POKéMON on both sides.", h.partySizeProblem)
+            assertEquals(h.partySizeProblem, g.partySizeProblem)
+            h.setTrade(true)
+            run(h, g)
+            assertNull(h.partySizeProblem)
+            assertNull(g.partySizeProblem)
+        }
     }
 
     @Test

@@ -650,7 +650,7 @@ class BattleScreen(
 
     private fun openBag() {
         promptOpen = true
-        push(BagScreen(game, ctx, BagScreen.Mode.BATTLE, battle) { item, target ->
+        push(BagScreen(game, ctx, BagScreen.Mode.BATTLE, battle) { item, target, move ->
             promptOpen = false
             if (item == null) { menu = Menu.ACTION; return@BagScreen }
             if (dex.itemOrNull(item)?.isPokeball == true && !battle.opponent.isWild) {
@@ -662,7 +662,7 @@ class BattleScreen(
             if (!ctx.canSpendBattleItem(battle, item)) { flow.resume(); say("You don't have any left!"); return@BagScreen }
             // The item is charged only if the battle accepts it and it takes effect ([GameContext.settleBattleItems]);
             // a rejected choice ("It won't have any effect.") leaves the bag untouched.
-            submit(Choice.UseItem(item, target ?: me.mons.indexOf(me.active)))
+            submit(Choice.UseItem(item, target ?: me.mons.indexOf(me.active), move))
         })
     }
 

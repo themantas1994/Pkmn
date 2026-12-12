@@ -45,6 +45,10 @@ class MonValidator(private val dex: Dex) {
         if (m.moves.any { it.ppUps !in 0..3 || it.pp !in 0..it.maxPp(dex) }) return Problem(Rule.PP, "PP out of range")
         if (m.heldItem != null && dex.itemOrNull(m.heldItem) == null) return Problem(Rule.ITEM, "unknown item")
         if (m.abilitySlot !in sp.abilities) return Problem(Rule.ABILITY_SLOT, "ability slot ${m.abilitySlot}")
+        m.dormantAbilitySlot?.let { slot ->
+            if (m.abilitySlot != "0" || slot in sp.abilities || !m.inheritedSlot(dex, slot))
+                return Problem(Rule.ABILITY_SLOT, "invalid inherited ability slot")
+        }
         if (m.hp !in 0..m.maxHp(dex)) return Problem(Rule.HP, "HP ${m.hp}")
         // Names only matter for a Pokémon that joins this save; a battle team shows them for one battle (as in Phase 2).
         if (forTrade && m.nickname != null && !nameOk(m.nickname!!)) return Problem(Rule.NICKNAME, "nickname")
@@ -77,7 +81,7 @@ class MonValidator(private val dex: Dex) {
     fun checkTeam(rules: LinkRules, mons: List<Pokemon>): String? {
         if (mons.isEmpty() || mons.size > rules.maxTeam) return "team of ${mons.size}"
         if (mons.size < rules.pick) return "team of ${mons.size}, ${rules.pick} must be picked"
-        for (m in mons) check(m, forTrade = false, levelCap = rules.levelCap)?.let { return it.reason }
+        for ((i, m) in mons.withIndex()) check(m, forTrade = false, levelCap = rules.levelCap)?.let { return "slot ${i + 1}: ${it.reason}" }
         return null
     }
 

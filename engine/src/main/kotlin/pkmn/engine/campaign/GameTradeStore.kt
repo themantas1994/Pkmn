@@ -4,6 +4,7 @@ import pkmn.engine.link.TradeStore
 import pkmn.engine.mon.Pokemon
 import pkmn.engine.save.GameState
 import pkmn.engine.save.PendingTrade
+import pkmn.engine.save.PendingTradeEvolution
 import pkmn.engine.save.SaveResult
 import pkmn.engine.save.TradeJournal
 import pkmn.engine.save.TradeJournalState
@@ -35,8 +36,10 @@ class GameTradeStore(private val ctx: GameContext, private val save: (GameState)
 
     override fun commit(journal: PendingTrade, resume: Boolean) {
         transact {
-            lastTrade = ctx.performLinkTrade(journal, requireAble = !resume)
-            ctx.state.pendingTrade = journal.copy(state = TradeJournalState.COMMITTED, givenSlot = lastTrade!!.slot)
+            val result = ctx.performLinkTrade(journal, requireAble = !resume)
+            lastTrade = result
+            ctx.state.pendingTradeEvolution = result.evolveTo?.let { PendingTradeEvolution(result.received.uid, it) }
+            ctx.state.pendingTrade = journal.copy(state = TradeJournalState.COMMITTED, givenSlot = result.slot)
         }
     }
 
@@ -57,10 +60,8 @@ class GameTradeStore(private val ctx: GameContext, private val save: (GameState)
     }
 
     /**
-     * Runs [change] and saves; on any failure restores what [change] may touch and rethrows. A save that fails after
-     * its temporary copy was complete can still be picked up by the next load (SaveManager's crash recovery); the file
-     * then holds the whole new state while memory holds the old one. Both are complete states (trade applied or not),
-     * and the next save from memory makes them agree again.
+     * Runs [change] and saves. SaveManager preserves the last complete state on failure,
+     * so restore every in-memory change too, including a queued evolution.
      */
     private fun transact(change: () -> Unit) {
         val s = ctx.state
@@ -69,6 +70,7 @@ class GameTradeStore(private val ctx: GameContext, private val save: (GameState)
         val sets = listOf(s.seen, s.caught, s.formsSeen, s.formsCaught, s.shiniesCaught).map { it.toSet() }
         val nicknames = s.pendingNicknames.toList()
         val journal = s.pendingTrade
+        val evolution = s.pendingTradeEvolution
         val trades = s.linkRecord.trades
         val trade = lastTrade
         try {
@@ -82,6 +84,7 @@ class GameTradeStore(private val ctx: GameContext, private val save: (GameState)
             listOf(s.seen, s.caught, s.formsSeen, s.formsCaught, s.shiniesCaught).zip(sets).forEach { (cur, old) -> cur.clear(); cur.addAll(old) }
             s.pendingNicknames.clear(); s.pendingNicknames.addAll(nicknames)
             s.pendingTrade = journal
+            s.pendingTradeEvolution = evolution
             s.linkRecord.trades = trades
             lastTrade = trade
             throw e

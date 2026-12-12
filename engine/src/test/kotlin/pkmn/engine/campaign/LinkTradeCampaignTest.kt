@@ -4,6 +4,8 @@ import pkmn.engine.battle.BattleOutcome
 import pkmn.engine.battle.Choice
 import pkmn.engine.battle.Obedience
 import pkmn.engine.link.LinkLobbyRules
+import pkmn.engine.link.MonValidator
+import pkmn.engine.save.SaveManager
 import pkmn.engine.link.LoopbackLink
 import pkmn.engine.link.TradeTestSupport
 import pkmn.engine.link.TradeTestSupport.Clock
@@ -17,6 +19,58 @@ import kotlin.test.*
 /** What a link trade does to the Pokémon and the player's game: origin, Pokédex, experience, obedience, evolution. */
 class LinkTradeCampaignTest {
     private val dex get() = TradeTestSupport.dex
+
+    @Test
+    fun `a pending evolution outlives the trade journal and resolves once`() {
+        for (cancel in listOf(true, false)) {
+            val a = Device("ARI", 1, listOf("pidgey", "eevee"))
+            val b = Device("MIO", 2, listOf("onix", "rattata"))
+            b.ctx.state.party.first().heldItem = "metalcoat"
+            assertIs<TradeTransaction.Result.Completed>(trade(a, b))
+            a.restart()
+            assertNull(a.ctx.state.pendingTrade)
+            val (received, target) = assertNotNull(a.ctx.pendingTradeEvolution())
+            assertEquals("steelix", target)
+            if (cancel) a.ctx.dismissTradeEvolution(received, target)
+            else a.ctx.completeTradeEvolution(received, target)
+            SaveManager(a.dir, dex).save(a.ctx.state)
+            a.restart()
+            assertNull(a.ctx.state.pendingTradeEvolution)
+            val result = a.ctx.state.party.first()
+            assertEquals(if (cancel) "onix" else "steelix", result.speciesId)
+            assertEquals(if (cancel) "metalcoat" else null, result.heldItem)
+            assertEquals(1, a.ctx.state.linkRecord.trades)
+        }
+    }
+
+    @Test
+    fun `inactive ability slots survive saves and trades and return on later evolution`() {
+        val a = Device("ARI", 1, listOf("caterpie", "eevee"))
+        val b = Device("MIO", 2, listOf("onix", "rattata"))
+        val caterpie = a.ctx.state.party.first()
+        caterpie.abilitySlot = "H"
+        a.ctx.evolve(caterpie, "metapod")
+        assertEquals("0", caterpie.abilitySlot)
+        assertEquals("H", caterpie.dormantAbilitySlot)
+        val eevee = a.ctx.state.party.last()
+        eevee.abilitySlot = "1"
+        a.ctx.evolve(eevee, "vaporeon")
+        assertEquals("waterabsorb", eevee.ability(dex))
+        assertNull(MonValidator(dex).check(eevee, true))
+        // Older saves kept the old slot active.
+        eevee.abilitySlot = "1"; eevee.dormantAbilitySlot = null
+        SaveManager(a.dir, dex).save(a.ctx.state)
+        a.restart()
+        assertNull(MonValidator(dex).checkTeam(LinkLobbyRules.rules(false, emptySet()), a.ctx.state.party))
+        assertIs<TradeTransaction.Result.Completed>(trade(a, b))
+        b.restart()
+        val metapod = b.ctx.state.party.first()
+        b.ctx.evolve(metapod, "butterfree")
+        assertEquals("H", metapod.abilitySlot)
+        assertNull(metapod.dormantAbilitySlot)
+        metapod.dormantAbilitySlot = "7"
+        assertNotNull(MonValidator(dex).check(metapod, true))
+    }
 
     private fun journal(given: Pokemon, received: Pokemon) = PendingTrade("t1", TradeJournalState.PREPARED, "MIO", given.uid, 0, given.speciesId, received = received)
 

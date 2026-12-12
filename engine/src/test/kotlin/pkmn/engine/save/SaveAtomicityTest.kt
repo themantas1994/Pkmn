@@ -9,6 +9,21 @@ class SaveAtomicityTest {
     private val dex get() = TestSupport.dex
 
     @Test
+    fun `a recovered tmp survives failure of the next save even without a main copy`() {
+        for (main in listOf(false, true)) for (step in listOf("tmp-written", "main-moved")) {
+            val dir = Files.createTempDirectory("save-recovery").toFile()
+            val sm = SaveManager(dir, dex)
+            if (main) sm.save(GameState(money = 100))
+            SaveManager(dir, dex, "later").save(GameState(money = 200))
+            check(dir.resolve("later.json").renameTo(dir.resolve("save.json.tmp")))
+            assertEquals(200, assertIs<LoadResult.Ok>(sm.load()).state.money)
+            sm.testFault = { if (it == step) throw java.io.IOException(step) }
+            assertFailsWith<java.io.IOException> { sm.save(GameState(money = 300)) }
+            repeat(2) { assertEquals(200, assertIs<LoadResult.Ok>(SaveManager(dir, dex).load()).state.money) }
+        }
+    }
+
+    @Test
     fun `a save that fails after writing its temporary copy leaves the old state on disk`() {
         for (step in listOf("tmp-written", "main-moved")) {
             val dir = Files.createTempDirectory("save-atomic").toFile()

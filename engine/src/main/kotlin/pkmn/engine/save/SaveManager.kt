@@ -98,9 +98,19 @@ class SaveManager(
     @Synchronized
     fun save(state: GameState): SaveResult {
         dir.mkdirs()
-        val mainCopy = inspect(main)
-        newestUnsupported(listOf(mainCopy, inspect(tmp), inspect(backup)))?.let { v ->
+        var mainCopy = inspect(main)
+        val recovered = inspect(tmp)
+        newestUnsupported(listOf(mainCopy, recovered, inspect(backup)))?.let { v ->
             return SaveResult.Refused("A save from a newer game version (v$v) exists; update the game to keep playing it.")
+        }
+        // The temporary file may still be the newest (or only) complete save. Finish that
+        // interrupted write before opening the next one. A promotion failure must leave tmp
+        // outside the cleanup handler below, so the next load can still recover it.
+        if (recovered is Copy.Valid && decodes(recovered.env)) {
+            rotateMain(mainCopy)
+            replace(tmp, main)
+            syncDir()
+            mainCopy = recovered
         }
         val payload = json.encodeToJsonElement(GameState.serializer(), state)
         val payloadText = json.encodeToString(JsonElement.serializer(), payload)
@@ -118,11 +128,7 @@ class SaveManager(
             // Verify what we wrote before replacing the good save.
             check(inspect(tmp) is Copy.Valid) { "Save verification failed" }
             testFault?.invoke("tmp-written")
-            if (main.exists()) {
-                // Only a save that would load may become the backup; a damaged main is kept aside instead.
-                if (mainCopy is Copy.Valid && decodes(mainCopy.env)) replace(main, backup)
-                else replace(main, File(dir, main.name + ".corrupt-" + System.currentTimeMillis()))
-            }
+            rotateMain(mainCopy)
             testFault?.invoke("main-moved")
             replace(tmp, main)
             testFault?.invoke("replaced")
@@ -209,6 +215,12 @@ class SaveManager(
         LoadResult.Failed("Could not decode save: ${e.message}", emptyList())
     }
 
+    private fun rotateMain(copy: Copy) {
+        if (!main.exists()) return
+        if (copy is Copy.Valid && decodes(copy.env)) replace(main, backup)
+        else replace(main, File(dir, main.name + ".corrupt-" + System.currentTimeMillis()))
+    }
+
     /** Atomically replaces [dst] with [src] (rename; falls back to a copy where rename cannot replace, e.g. Windows). */
     private fun replace(src: File, dst: File) {
         if (src.renameTo(dst)) return
@@ -250,7 +262,9 @@ class SaveManager(
          * before v4 was released: nullable with a default, so a v4 file written without it loads unchanged. The same
          * holds for GameState.linkRecord (link play Phase 5, the trainer card's link record), which defaults to zeros.
          */
-        const val CURRENT_VERSION = 4
+        // 5: pendingTradeEvolution and dormantAbilitySlot are nullable. Existing saves
+        // get no speculative prompts. SaveValidator reconciles slots from earlier forms.
+        const val CURRENT_VERSION = 5
 
         /** Migration from version [from] to from+1 on the raw JSON payload. */
         fun migrate(from: Int, payload: JsonObject): JsonObject = when (from) {
@@ -261,7 +275,7 @@ class SaveManager(
             }
             // 2 -> 3: obedience fields on every party and PC Pokémon.
             2 -> migrateObedience(payload)
-            // 1 -> 2 and 3 -> 4: the new fields have safe defaults; nothing to rewrite in the raw payload.
+            // 1 -> 2, 3 -> 4 and 4 -> 5: the new fields have safe defaults; nothing to rewrite in the raw payload.
             else -> payload
         }
 
@@ -344,6 +358,7 @@ class SaveValidator(private val dex: Dex) {
                 if (fallback != "missingno") mon.speciesId = fallback
                 continue
             }
+            mon.reconcileAbility(dex)
             val bad = mon.moves.filter { dex.moveOrNull(it.id) == null }
             if (bad.isNotEmpty()) {
                 warnings.add("${mon.speciesId}: removed unknown moves ${bad.map { it.id }}")

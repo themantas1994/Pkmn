@@ -1,5 +1,7 @@
 package pkmn.engine.battle
 
+import pkmn.engine.data.Dex
+import pkmn.engine.mon.MoveSlot
 import pkmn.engine.mon.MajorStatus
 import kotlin.math.max
 import kotlin.math.min
@@ -192,6 +194,12 @@ object BagItemEffects {
 
     val xItems = mapOf("xattack" to "atk", "xdefense" to "def", "xspatk" to "spa", "xspdef" to "spd", "xspeed" to "spe", "xaccuracy" to "accuracy")
 
+    /** -1 auto-selects the largest PP deficit. Never redirect an explicit selection. */
+    fun ppTarget(dex: Dex, slots: List<MoveSlot>, index: Int): MoveSlot? {
+        val slot = if (index == -1) slots.maxByOrNull { it.maxPp(dex) - it.pp } else slots.getOrNull(index)
+        return slot?.takeIf { it.pp < it.maxPp(dex) }
+    }
+
     /**
      * Dry run of [apply] for choices that are cheap to check: whether the item would change [target] right now. Used to
      * reject a use (and keep the item and the turn) such as a Potion at full HP or a Revive on a live Pokémon. Items
@@ -206,10 +214,7 @@ object BagItemEffects {
                 (h.cureConfusion && target.isActive && target.hasVolatile("confusion"))
         }
         when (itemId) {
-            "ether", "maxether", "leppaberry" -> {
-                val slot = target.moveSlots.getOrNull(moveIndex) ?: target.moveSlots.minByOrNull { it.pp } ?: return false
-                return slot.pp < slot.maxPp(b.dex)
-            }
+            "ether", "maxether", "leppaberry" -> return ppTarget(b.dex, target.moveSlots, moveIndex) != null
             "elixir", "maxelixir" -> return target.moveSlots.any { it.pp < it.maxPp(b.dex) }
         }
         return true
@@ -245,9 +250,8 @@ object BagItemEffects {
         }
         when (itemId) {
             "ether", "maxether", "leppaberry" -> {
-                val slot = target.moveSlots.getOrNull(moveIndex) ?: target.moveSlots.minByOrNull { it.pp } ?: return false
+                val slot = ppTarget(b.dex, target.moveSlots, moveIndex) ?: return false
                 val maxPp = slot.maxPp(b.dex)
-                if (slot.pp >= maxPp) return false
                 slot.pp = if (itemId == "maxether") maxPp else min(maxPp, slot.pp + 10)
                 b.message("${target.name}'s PP was restored.")
                 return true

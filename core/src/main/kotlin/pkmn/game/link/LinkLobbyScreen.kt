@@ -11,6 +11,7 @@ import pkmn.engine.link.LinkLobbyRules
 import pkmn.engine.link.LinkResult
 import pkmn.engine.link.LinkRole
 import pkmn.engine.link.LockstepBattle
+import pkmn.engine.link.MonValidator
 import pkmn.engine.link.VoidReason
 import pkmn.game.PkmnGame
 import pkmn.game.battle.BattleScreen
@@ -20,6 +21,7 @@ import pkmn.game.input.Button
 import pkmn.game.input.InputState
 import pkmn.game.overworld.OverworldScreen
 import pkmn.game.ui.ask
+import pkmn.game.screens.KeyboardLayout
 import pkmn.game.screens.NameInputScreen
 import pkmn.game.screens.Screen
 import java.io.Closeable
@@ -74,6 +76,7 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
     private var battle: LockstepBattle? = null
     private var role = LinkRole.HOST
     private var addresses: List<String> = emptyList()
+    private var refreshAddressesIn = 0f
     private var hostPort = LinkAddress.DEFAULT_PORT
     /** The host the guest joined, to connect again after a lost link. */
     private var joinEndpoint: LinkEndpoint? = null
@@ -82,6 +85,7 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
     private var hostModeApplied = false
     private var announcer: LinkDiscovery.Announcer? = null
     private var browser: LinkDiscovery.Browser? = null
+    private var hostList = HostList()
     /** "Three against three": the team indices picked so far, in battle order. */
     private val picks = ArrayList<Int>()
     /** A reconnect attempt in progress (listen or connect) during a link battle's grace period. */
@@ -96,7 +100,7 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
     private val menuItems get() = listOfNotNull("HOST A GAME", "FIND A HOST", "JOIN WITH A CODE", "JOIN BY ADDRESS", UNFINISHED.takeIf { ctx.state.pendingTrade != null }, "CANCEL")
 
     override fun debugState(): String = "lobby=$stage menu=${menuItems.getOrNull(cursor)?.replace(' ', '_')} connected=${session?.connected == true} mode=${if (session?.trade == true) "TRADE" else "BATTLE"}" +
-        " preset=${session?.preset?.name} hosts=${browser?.hosts?.size ?: 0} pick=${when { battle?.awaitingLocalPick == true -> "LOCAL"; battle?.awaitingRemotePick == true -> "REMOTE"; else -> "NONE" }}" +
+        " preset=${session?.preset?.name} hosts=${if (stage == Stage.BROWSING) hostList.size else 0} found=${hostList.containsName(auto?.discoverName)} pick=${when { battle?.awaitingLocalPick == true -> "LOCAL"; battle?.awaitingRemotePick == true -> "REMOTE"; else -> "NONE" }}" +
         " reconnecting=${battle?.reconnecting == true}"
 
     override fun onEnter() {
@@ -105,7 +109,7 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
     }
 
     private fun beginBrowse() {
-        stage = Stage.BROWSING; cursor = 0; notice = null
+        stage = Stage.BROWSING; cursor = 1; hostList = HostList(); notice = null
         browser?.close(); browser = LinkDiscovery.Browser()
     }
 
@@ -117,6 +121,7 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
         role = LinkRole.HOST
         hostPort = port
         addresses = game.platform.localAddresses()
+        refreshAddressesIn = 3f
         stage = Stage.HOSTING; notice = null
         pendingListen = TcpTransport.listen(port, onAccepted = { t -> pendingListen = null; connected(t) }, onError = { msg -> pendingListen = null; stopDiscovery(); stage = Stage.MENU; notice = msg })
         announcer?.close(); announcer = LinkDiscovery.Announcer(ctx.state.playerName, port) { if (hostTrade) "TRADE" else "BATTLE" }
@@ -124,13 +129,24 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
         if (auto != null) game.platform.log("LINK host code=${addresses.firstOrNull()?.let { LinkAddress.encode(it) }} addr=${addresses.firstOrNull()}:$port")
     }
 
-    private fun beginJoin(ep: LinkEndpoint) {
-        if (!LinkAddress.isLocal(ep.host)) { stage = Stage.MENU; notice = "Link play only works on the local network (192.168.x.x, 10.x.x.x, 172.16-31.x.x)."; return }
+    private fun beginJoin(ep: LinkEndpoint, alternatives: List<String> = emptyList()) {
+        if (!LinkAddress.isLocal(ep.host)) { stage = Stage.MENU; notice = "Use a local Wi-Fi or hotspot address."; return }
         role = LinkRole.GUEST
         joinEndpoint = ep
         stopDiscovery()
         stage = Stage.CONNECTING; notice = null
-        pendingListen = TcpTransport.connect(ep.host, ep.port, onConnected = { t -> pendingListen = null; connected(t) }, onError = { msg -> pendingListen = null; stage = Stage.MENU; notice = msg })
+        pendingListen = TcpTransport.connect(ep.host, ep.port, onConnected = { t ->
+            pendingListen = null
+            connected(t)
+        }, onError = { msg ->
+            pendingListen = null
+            if (alternatives.isNotEmpty()) beginJoin(LinkEndpoint(alternatives.first(), ep.port), alternatives.drop(1))
+            else {
+                stage = Stage.MENU
+                notice = "Can't reach host. Check Wi-Fi and that devices can connect."
+                game.platform.log(msg)
+            }
+        })
     }
 
     private fun connected(t: TcpTransport) {
@@ -155,7 +171,8 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
     }
 
     private fun askCode(manual: Boolean) {
-        game.push(NameInputScreen(game, if (manual) "HOST'S ADDRESS?" else "HOST'S CODE?", "", if (manual) 21 else LinkAddress.CODE_LENGTH, onCancel = {}) { text ->
+        game.push(NameInputScreen(game, if (manual) "HOST'S ADDRESS?" else "HOST'S CODE?", "", if (manual) 21 else LinkAddress.CODE_LENGTH,
+            onCancel = {}, layout = if (manual) KeyboardLayout.ADDRESS else KeyboardLayout.LINK_CODE) { text ->
             val ep = LinkAddress.parse(text)
             val shapeOk = ep != null && ('.' in text.trim()) == manual
             if (ep == null || !shapeOk) notice = if (manual) "That isn't an address like 192.168.0.7." else "That isn't a valid code."
@@ -171,7 +188,15 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
             Stage.MENU -> updateMenu(input)
             Stage.UNFINISHED -> updateUnfinished(input)
             Stage.BROWSING -> updateBrowsing(input)
-            Stage.HOSTING -> if (input.justPressed(Button.B)) cancelConnect() else if (input.justPressed(Button.A)) { hostTrade = !hostTrade; game.audio.playSfx("menu_select") }
+            Stage.HOSTING -> {
+                refreshAddressesIn -= dt
+                if (refreshAddressesIn <= 0f) {
+                    addresses = game.platform.localAddresses()
+                    refreshAddressesIn = 3f
+                }
+                if (input.justPressed(Button.B)) cancelConnect()
+                else if (input.justPressed(Button.A)) { hostTrade = !hostTrade; game.audio.playSfx("menu_select") }
+            }
             Stage.CONNECTING -> if (input.justPressed(Button.B)) cancelConnect()
             Stage.CHECKING -> if (input.justPressed(Button.B)) { transport?.close(); transport = null; stage = Stage.MENU; notice = null } else checkLocalHash()
             Stage.LOBBY -> updateLobby(input)
@@ -247,27 +272,34 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
 
     /** The hosts discovery found: A joins the one under the cursor, B goes back (the typed code stays in the menu). */
     private fun updateBrowsing(input: InputState) {
-        val hosts = browser?.hosts.orEmpty()
         if (input.justPressed(Button.B)) { stopDiscovery(); stage = Stage.MENU; cursor = 1; return }
-        if (hosts.isEmpty()) { cursor = 0; return }
-        cursor = cursor.coerceIn(0, hosts.size - 1)
-        if (input.repeat(Button.UP)) cursor = (cursor + hosts.size - 1) % hosts.size
-        if (input.repeat(Button.DOWN)) cursor = (cursor + 1) % hosts.size
+        val hosts = browser?.hosts.orEmpty()
+        val previous = hostList.selected
+        hostList.refresh(hosts)
+        if (hosts.isEmpty()) return
+        if (input.repeat(Button.UP)) hostList.move(-1)
+        if (input.repeat(Button.DOWN)) hostList.move(1)
         val a = auto
         if (a != null && a.discover) {
             // Automation waits a moment so a script can capture the list.
             val h = hosts.firstOrNull { a.discoverName == null || it.name == a.discoverName } ?: return
-            if (++autoFramesBrowse > AUTO_LOBBY_FRAMES) beginJoin(LinkEndpoint(h.address, h.port))
+            if (++autoFramesBrowse > AUTO_LOBBY_FRAMES) beginJoin(LinkEndpoint(h.address, h.port), h.alternatives)
             return
         }
-        if (input.justPressed(Button.A)) { game.audio.playSfx("menu_select"); val h = hosts[cursor]; beginJoin(LinkEndpoint(h.address, h.port)) }
+        if (input.justPressed(Button.A)) {
+            val h = hostList.selected ?: return
+            // A disappearing row must never turn a press into a join to a different host.
+            if (previous?.key != h.key || previous.address != h.address) return
+            game.audio.playSfx("menu_select")
+            beginJoin(LinkEndpoint(h.address, h.port), h.alternatives)
+        }
     }
 
     private fun updateLobby(input: InputState) {
         val s = session ?: return
         s.error?.let { finishWith(it); return }
         s.start?.let { if (it.trade) startTrade(s) else startBattle(s); return }
-        if (!s.connected) { if (input.justPressed(Button.B)) { s.leave(); finishWith("You left the lobby.") }; return }
+        if (!s.connected || s.starting) { if (input.justPressed(Button.B)) { s.leave(); finishWith("You left the lobby.") }; return }
         // The mode the host chose while waiting (and announced) becomes the lobby's starting mode.
         if (role == LinkRole.HOST && !hostModeApplied) { hostModeApplied = true; s.setTrade(hostTrade) }
         val rows = hostRows(s).size.takeIf { role == LinkRole.HOST } ?: 1
@@ -289,11 +321,21 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
             Row.MODE -> s.setTrade(!s.trade)
             Row.RULES -> s.setPreset(LinkLobbyRules.Preset.entries[(s.preset.ordinal + 1) % LinkLobbyRules.Preset.entries.size])
             Row.GIMMICKS -> s.setGimmicks(!s.gimmicksOn)
-            else -> if (!s.startBattle()) {
-                game.audio.playSfx("error")
-                if (s.pick > 0 && (ctx.state.party.size < s.pick || s.remotePartySize < s.pick)) notice = "3 VS 3 needs three POKéMON on both sides."
-            }
-        } else s.setReady(!s.guestReady)
+            else -> if (!partyProblem(s) && !s.startBattle()) game.audio.playSfx("error")
+        } else if (s.guestReady || !partyProblem(s)) s.setReady(!s.guestReady)
+    }
+
+    private fun partyProblem(s: LobbySession): Boolean {
+        notice = null
+        if (s.trade) return false
+        val rules = s.rules ?: return false
+        notice = s.partySizeProblem ?: run {
+            val team = LinkLobbyRules.team(dex, ctx.state.party, s.flat)
+            val problem = MonValidator(dex).checkTeam(rules, team) ?: return false
+            "Check your party: $problem"
+        }
+        game.audio.playSfx("error")
+        return true
     }
 
     /** The host's menu rows: a trade has no battle rules to choose. */
@@ -429,7 +471,7 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
     }
 
     /** While the battle screen is up it sends the notice itself; this covers the moment between the lobby and the first frame. */
-    override fun onAppPaused() { if (stage == Stage.STARTING) battle?.notifyPaused() }
+    override fun onAppPaused() { refreshAddressesIn = 0f; if (stage == Stage.STARTING) battle?.notifyPaused() }
 
     override fun onExit() {
         stopDiscovery()
@@ -466,21 +508,26 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
                 items.forEachIndexed { i, s -> r.text(s, 32, 34 + i * 16, if (s == UNFINISHED) Palette.RED else Palette.TEXT); if (i == cursor) r.cursor(18, 34 + i * 16) }
                 if (ctx.state.pendingTrade == null) {
                     r.text("Same Wi-Fi or hotspot only.", 16, 140, small = true)
-                    r.text("Nothing is saved or lost.", 16, 152, small = true)
+                    r.text("Trades save automatically.", 16, 152, small = true)
                 } else r.text("A link trade is unfinished.", 16, 152, small = true)
             }
             Stage.UNFINISHED -> { drawUnfinished(r); return }
             Stage.BROWSING -> {
-                val hosts = browser?.hosts.orEmpty()
+                val hosts = hostList.visible
                 r.text("Games on this network:", 16, 30, small = true)
-                hosts.take(6).forEachIndexed { i, h ->
+                hosts.forEachIndexed { i, h ->
                     val y = 46 + i * 18
                     r.text(h.name.take(12), 32, y); r.text(h.mode, 140, y, small = true); r.text(h.address, 140, y + 9, small = true)
-                    if (i == cursor) r.cursor(18, y)
+                    if (i == hostList.selectedRow) r.cursor(18, y)
                 }
                 if (hosts.isEmpty()) r.text(if (browser?.listening == false) "Can't search on this device." else "Searching...", 32, 50)
-                r.text("None found? Go back and use", 16, 156, small = true)
-                r.text("JOIN WITH A CODE.", 16, 168, small = true)
+                if (browser?.incompatibleNearby == true) {
+                    r.text("Different Link version nearby.", 16, 156, small = true)
+                    r.text("Update both games.", 16, 168, small = true)
+                } else {
+                    r.text("None found? Go back and use", 16, 156, small = true)
+                    r.text("JOIN WITH A CODE.", 16, 168, small = true)
+                }
                 r.text("A: JOIN  B: BACK", 16, 200, small = true)
             }
             Stage.HOSTING -> {
@@ -508,7 +555,7 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
 
     private fun drawLobby(r: Renderer) {
         val s = session ?: return
-        if (!s.connected) { r.text("Checking the other game...", 16, 40); return }
+        if (!s.connected || s.starting) { r.text("Checking the other game...", 16, 40); return }
         r.text("YOU:    ${ctx.state.playerName}", 16, 28)
         r.text("FRIEND: ${s.remoteName}", 16, 42)
         val rules = s.rules

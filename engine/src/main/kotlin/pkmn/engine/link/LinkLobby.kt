@@ -39,6 +39,14 @@ data class LobbyReady(val ready: Boolean, val rulesKey: String = "") : LobbyMsg
 @Serializable @SerialName("start")
 data class LobbyStart(val rules: LinkRules, val flat: Boolean, val trade: Boolean = false) : LobbyMsg
 
+/** Sent while choosing rules so a silent connection can be distinguished from an idle player. */
+@Serializable @SerialName("lobbyPulse")
+object LobbyPulse : LobbyMsg
+
+/** Last lobby message in the guest-to-host stream. No heartbeat can cross this boundary. */
+@Serializable @SerialName("started")
+object LobbyStarted : LobbyMsg
+
 /** Leaving the lobby on purpose. */
 @Serializable @SerialName("leave")
 object LobbyLeave : LobbyMsg
@@ -83,7 +91,7 @@ data class LinkEndpoint(val host: String, val port: Int)
  */
 object LinkAddress {
     const val DEFAULT_PORT = 47840
-    private const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     const val CODE_LENGTH = 7
 
     fun encode(ipv4: String): String? {

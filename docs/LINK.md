@@ -2,20 +2,36 @@
 
 Two players on the same Wi-Fi or phone hotspot battle or trade with each other, Android or desktop, with no server and no
 account. The network is used only inside Link play and only on the local network: while you host or look for a game, and
-during the link. Android asks for no permission beyond `INTERNET` (needed even for local connections). Protocol and
+during the link. Link uses the Android `INTERNET` permission for local connections. Protocol and
 design: the link play pull requests (#60, #65, #64, #67 and Phase 5).
 
 ## Getting connected
+
+Use the same build on both devices. This release uses Link protocol 6. If the search sees a game with a different Link
+version it asks you to update both games. Saves from versions 1 through 4 upgrade to version 5 when you save.
+Keep a backup before updating if you may want to use an older build. Older builds cannot load version 5 saves.
+
 1. Open Link play: START menu, **LINK** (shown once you have the Pokédex), or talk to the **Link attendant** next to the
    nurse in any Pokémon Center. Both open the same LINK menu.
 2. One player picks **HOST A GAME**. The screen shows a 7-character code and the mode you will play (A switches
    **BATTLE**/**TRADE** while you wait; the host can still change it in the lobby).
 3. The other player picks **FIND A HOST**: games hosted on the same network are listed with the trainer's name and mode.
    Pick one with A. If nothing is listed (some networks block the search), go back and pick **JOIN WITH A CODE** and type
-   the host's code on the name keyboard, or **JOIN BY ADDRESS** with a dotted IPv4 address (`192.168.0.7`, optionally `:port`).
+   the host's code on the code keyboard, or **JOIN BY ADDRESS** with a dotted IPv4 address (`192.168.0.7`, optionally `:port`).
    The code is the host's local IPv4 address in base 32 (no 0, 1, I or O); the port is always 47840.
 4. In the lobby the host chooses **MODE** and, for a battle, the **RULES** and whether the gimmicks **both** players have
    unlocked are allowed. The guest presses READY; the host presses START. Any change by the host withdraws READY.
+
+The host checks its addresses about every three seconds and on return to the game. If several codes appear, try the
+one for the shared Wi-Fi or hotspot. An address starting with `127.` works only on the same device. The search groups
+addresses with the same hosting session, trainer name and port. It keeps the first active LAN address at the front
+and tries another address if the connection fails. Use Up and Down to scroll. Discovery cannot verify a trainer's
+identity, so use a trusted network and confirm your friend's name in the lobby.
+A code works when discovery is blocked but the network allows direct connections. If the network isolates clients,
+switch both devices to a network that permits them to communicate.
+
+You can take your time choosing rules. Each game sends a lobby message every three seconds while waiting. After
+15 seconds without a response to a pending check or START, the lobby ends and you can link again.
 
 | Host waiting | Find a host | Lobby (host) | Lobby (guest) | Pick 3 | Link attendant | Trainer card |
 |---|---|---|---|---|---|---|
@@ -46,9 +62,11 @@ Pick **MODE: TRADE** in the lobby (the guest follows the host's choice; changing
 2. See both offers side by side: species, level, nickname, OT, held item and moves. Pick **CONFIRM** or **CANCEL**.
 3. Wait through **Saving...** (no input is accepted). The trade is written to the save as a journal before anything moves, and
    the swap is saved in one atomic write, so a crash or a lost link never leaves a damaged save or half a trade on a device.
-   While waiting for the friend to confirm, B still backs out. If the link drops during the save, see "An interrupted trade" below.
+   B backs out while waiting for an offer or confirmation. If the link drops during the save, see "An interrupted trade" below.
 4. The two Pokémon swap on screen ("trade" sound), then "NAME traded X for Y!". A Pokémon that evolves by trade (with its held
    item, e.g. Metal Coat, used up) evolves right away and the game saves again.
+   The swap also saves the pending evolution. If interrupted, the game offers it again on returning to the overworld.
+   Completing or cancelling the evolution clears that offer. Cancelling leaves the held item in place.
 5. Back on the overworld. A cancel, a refused offer or a lost link ends with a sentence and nothing changed.
 
 ### An interrupted trade

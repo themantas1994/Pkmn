@@ -32,6 +32,21 @@ class LinkNetTest {
         }
     }
 
+    @Test
+    fun `cancelling after connect but before the game thread callback suppresses it`() {
+        val queue = java.util.concurrent.LinkedBlockingQueue<Runnable>()
+        java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+            server.soTimeout = 5000
+            val pending = TcpTransport.connect("127.0.0.1", server.localPort, post = { queue.add(it) },
+                onConnected = { it.close(); fail("stale success") }, onError = { fail("stale failure") })
+            server.accept().use {
+                val callback = assertNotNull(queue.poll(5, java.util.concurrent.TimeUnit.SECONDS))
+                pending.close()
+                callback.run()
+            }
+        }
+    }
+
     private class Pair(val host: TcpTransport, val guest: TcpTransport)
 
     private fun connect(gt: GameThread): Pair {
