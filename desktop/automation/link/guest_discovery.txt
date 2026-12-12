@@ -9,7 +9,7 @@ save
 wait 90
 log
 link find HOST three
-waitstate hosts=1 900
+waitstate found=true 900
 wait 20
 shot link_discovery
 log

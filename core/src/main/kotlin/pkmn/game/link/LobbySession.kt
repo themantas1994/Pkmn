@@ -11,6 +11,8 @@ import pkmn.engine.link.LobbyCodec
 import pkmn.engine.link.LobbyHi
 import pkmn.engine.link.LobbyLeave
 import pkmn.engine.link.LobbyMsg
+import pkmn.engine.link.LobbyPulse
+import pkmn.engine.link.LobbyStarted
 import pkmn.engine.link.LobbyReady
 import pkmn.engine.link.LobbyRules
 import pkmn.engine.link.LobbyStart
@@ -37,6 +39,8 @@ class LobbySession(
     companion object {
         /** How long a connected peer may stay silent before its hello. */
         const val HELLO_TIMEOUT_MS = 15_000L
+        private const val PULSE_MS = 3_000L
+        private const val SILENCE_MS = 15_000L
     }
 
     /** What the battle starts with, once the lobby is done. */
@@ -74,6 +78,11 @@ class LobbySession(
         private set
     val finished get() = error != null || start != null
 
+    private var pendingStart: Start? = null
+    val starting get() = pendingStart != null
+    private var lastPulse = 0L
+    private var unansweredSince: Long? = null
+    private var lastPump = 0L
     private var sentHi = false
     /** Time of the first [pump]; -1 before it. */
     private var startedAt = -1L
@@ -88,15 +97,27 @@ class LobbySession(
     /** Reads what arrived and sends what is due. [nowMs] is a monotonic clock in milliseconds. */
     fun pump(nowMs: Long) {
         if (finished) return
-        if (startedAt < 0) startedAt = nowMs
+        lastPump = nowMs
+        if (!sentHi) { startedAt = nowMs; lastPulse = nowMs }
         try {
             if (!sentHi) { send(LobbyHi(LinkProtocol.VERSION, gameVersion, dataHash, localName, localGimmicks.map { it.name }.sorted(), partySize)); sentHi = true }
             while (!finished) {
                 val bytes = transport.receive() ?: break
+                if (!starting) unansweredSince = null
                 handle(LobbyCodec.decode(bytes))
             }
             if (!finished && transport.isClosed) fail("${remoteName ?: "The other player"} left the lobby.")
             if (!finished && !connected && nowMs - startedAt >= helloTimeoutMs) fail("The other device didn't answer.", tell = true)
+            if (connected && !finished) {
+                val since = unansweredSince
+                if (since != null && nowMs - since >= SILENCE_MS) {
+                    fail("Lost contact with your friend. Please link again.")
+                } else if (!starting && nowMs - lastPulse >= PULSE_MS) {
+                    send(LobbyPulse)
+                    lastPulse = nowMs
+                    if (since == null) unansweredSince = nowMs
+                }
+            }
         } catch (e: LinkProtocolException) {
             fail("The link broke (${e.reason.name.lowercase().replace('_', ' ')}).", tell = true)
         }
@@ -107,15 +128,15 @@ class LobbySession(
 
     /** Host: one of the rule presets (levels as they are, flat 50, three against three). */
     fun setPreset(p: LinkLobbyRules.Preset) {
-        if (role != LinkRole.HOST || !connected || start != null || p == preset) return
+        if (role != LinkRole.HOST || !connected || finished || starting || p == preset) return
         flat = p.flat; pick = p.pick; changed()
     }
 
     /** Host: allow the gimmicks both players have, or none. */
-    fun setGimmicks(on: Boolean) { if (role == LinkRole.HOST && connected && start == null && on != gimmicksOn) { gimmicksOn = on; changed() } }
+    fun setGimmicks(on: Boolean) { if (role == LinkRole.HOST && connected && !finished && !starting && on != gimmicksOn) { gimmicksOn = on; changed() } }
 
     /** Host: a trade (true) or a battle (false). */
-    fun setTrade(on: Boolean) { if (role == LinkRole.HOST && connected && start == null && on != trade) { trade = on; changed() } }
+    fun setTrade(on: Boolean) { if (role == LinkRole.HOST && connected && !finished && !starting && on != trade) { trade = on; changed() } }
 
     /** Guest: ready (or not) to play with the rules shown. */
     fun setReady(ready: Boolean) {
@@ -126,13 +147,15 @@ class LobbySession(
 
     /** Host: starts the battle. Only when the guest is ready; returns whether it started. */
     fun startBattle(): Boolean {
-        if (role != LinkRole.HOST || !connected || !guestReady || finished) return false
+        if (role != LinkRole.HOST || !connected || !guestReady || finished || starting) return false
         val r = rules ?: return false
         if (!trade) r.error()?.let { fail("These rules can't be played: $it."); return false }
         // Refused, not failed: the host can pick other rules.
         if (!trade && r.pick > 0 && (partySize < r.pick || remotePartySize < r.pick)) return false
         send(LobbyStart(r, flat, trade))
-        start = Start(r, flat, trade)
+        // Wait for the guest to finish its lobby stream before decoding battle or trade frames.
+        pendingStart = Start(r, flat, trade)
+        unansweredSince = lastPump
         return true
     }
 
@@ -181,7 +204,13 @@ class LobbySession(
             }
             is LobbyStart -> {
                 if (role != LinkRole.GUEST || !connected || rulesFromHost != m.rules || m.flat != flat || m.trade != trade || !guestReady) bad("start")
+                send(LobbyStarted)
                 start = Start(m.rules, m.flat, m.trade)
+            }
+            LobbyPulse -> if (!connected) bad("heartbeat before hello")
+            LobbyStarted -> {
+                start = pendingStart ?: bad("start acknowledgement")
+                pendingStart = null
             }
             LobbyLeave -> fail("${remoteName ?: "The other player"} left the lobby.")
         }
@@ -190,7 +219,7 @@ class LobbySession(
     private fun onHi(m: LobbyHi) {
         if (connected) bad("a second hello")
         when {
-            m.protocol != LinkProtocol.VERSION -> return fail("The other game speaks a different link version.", tell = true)
+            m.protocol != LinkProtocol.VERSION -> return fail("Different link version. Update both games.", tell = true)
             m.gameVersion != gameVersion -> return fail("The other game is a different build. Update both.", tell = true)
             m.dataHash != dataHash -> return fail("The other game has different content.", tell = true)
             m.name.isBlank() || m.name.length > LinkProtocol.MAX_NAME || m.name.any { it.isISOControl() } -> bad("name")

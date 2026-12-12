@@ -8,7 +8,7 @@ import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
-import java.util.concurrent.ConcurrentHashMap
+import java.util.UUID
 
 /**
  * Finding a host on the local network, with UDP broadcast from `java.net` only. No multicast, so Android needs no
@@ -32,13 +32,15 @@ object LinkDiscovery {
     private const val PERIOD_MS = 1_000L
 
     /** One host as the guest's list shows it. */
-    data class Host(val name: String, val mode: String, val address: String, val port: Int, val seenAtMs: Long) {
-        val key get() = "$address:$port"
+    data class Host(val name: String, val mode: String, val address: String, val port: Int, val seenAtMs: Long,
+                    val session: String? = null, val alternatives: List<String> = emptyList()) {
+        val key get() = session ?: "$address:$port"
     }
 
-    /** The text of an announcement. Fields are `key=value` lines; unknown keys are ignored. */
-    fun announcement(name: String, mode: String, port: Int): String =
-        "$MAGIC\nproto=${LinkProtocol.VERSION}\nname=${name.take(LinkProtocol.MAX_NAME).replace('\n', ' ')}\nmode=$mode\nport=$port"
+    /** Old announcements without a session still work. An id lives for just one listen attempt. */
+    fun announcement(name: String, mode: String, port: Int, session: String? = null): String =
+        "$MAGIC\nproto=${LinkProtocol.VERSION}\nname=${name.take(LinkProtocol.MAX_NAME).replace('\n', ' ')}\nmode=$mode\nport=$port" +
+            (session?.let { "\nsession=$it" } ?: "")
 
     /**
      * Parses an announcement from [address]; null for anything else, another protocol version, a bad port or an
@@ -53,7 +55,8 @@ object LinkDiscovery {
         val name = f["name"]?.takeIf { n -> n.isNotBlank() && n.length <= LinkProtocol.MAX_NAME && n.none { it.isISOControl() } } ?: return null
         val mode = f["mode"]?.takeIf { it == "BATTLE" || it == "TRADE" } ?: return null
         if (!LinkAddress.isLocal(address)) return null
-        return Host(name, mode, address, port, nowMs)
+        val session = f["session"]?.takeIf { it.length in 1..36 && it.all { c -> c.isLetterOrDigit() || c == '-' } }
+        return Host(name, mode, address, port, nowMs, session)
     }
 
     /** Where broadcasts go: every interface's broadcast address, the limited broadcast and this device (two instances on one machine). */
@@ -77,6 +80,7 @@ object LinkDiscovery {
      */
     class Announcer(private val name: String, private val port: Int, private val mode: () -> String) : Closeable {
         @Volatile private var open = true
+        private val session = UUID.randomUUID().toString()
         private val thread = Thread({ run() }, "link-announce").apply { isDaemon = true; start() }
 
         private fun run() {
@@ -87,7 +91,7 @@ object LinkDiscovery {
                 val buf = ByteArray(512)
                 while (open) {
                     val now = System.currentTimeMillis()
-                    val data = announcement(name, mode(), port).toByteArray(Charsets.UTF_8)
+                    val data = announcement(name, mode(), port, session).toByteArray(Charsets.UTF_8)
                     if (now >= next) {
                         next = now + PERIOD_MS
                         for (t in targets()) try { send.send(DatagramPacket(data, data.size, t, ANNOUNCE_PORT)) } catch (_: Exception) {}
@@ -112,30 +116,40 @@ object LinkDiscovery {
     /** The guest side: collects hosts until closed. [hosts] is safe to read from the game thread. */
     class Browser(private val clock: () -> Long = System::currentTimeMillis, listen: Boolean = true) : Closeable {
         @Volatile private var open = true
-        private val seen = ConcurrentHashMap<String, Host>()
+        private val seen = mutableMapOf<String, Host>()
         /** False when the discovery port could not be opened (another program has it): only the typed code works. */
         @Volatile var listening = true
             private set
         init { if (listen) Thread({ run() }, "link-browse").apply { isDaemon = true; start() } }
 
-        /** Hosts heard from recently, by name. */
-        val hosts: List<Host> get() {
-            val now = clock()
-            seen.entries.removeIf { now - it.value.seenAtMs >= STALE_MS }
-            return seen.values.sortedWith(compareBy({ it.name }, { it.address }))
+        private fun expire(now: Long) {
+            seen.entries.removeAll { now - it.value.seenAtMs >= STALE_MS }
         }
 
-        /** Records [h]: one entry per address and port; the same host heard on loopback and on its LAN address is one entry. */
-        internal fun record(h: Host) {
-            val now = h.seenAtMs
-            seen.entries.removeIf { now - it.value.seenAtMs >= STALE_MS }
+        /** Expire addresses separately so the remaining interface still works after a network change. */
+        val hosts: List<Host> get() = synchronized(seen) {
+            expire(clock())
+            seen.values.groupBy { it.key }.values.map { endpoints ->
+                val addresses = endpoints.map { it.address }.sortedWith(compareBy({ it.startsWith("127.") }, { it }))
+                endpoints.maxBy { it.seenAtMs }.copy(address = addresses.first(), alternatives = addresses.drop(1))
+            }.sortedWith(compareBy({ it.name }, { it.address }))
+        }
+
+        internal fun record(h: Host) = synchronized(seen) {
+            expire(h.seenAtMs)
             val loop = h.address.startsWith("127.")
-            val twin = seen.entries.firstOrNull { (_, o) -> o.name == h.name && o.port == h.port && (o.address.startsWith("127.") != loop) }
-            when {
-                twin != null && loop -> seen[twin.key] = twin.value.copy(seenAtMs = now) // keep the LAN address
-                twin != null -> { seen.remove(twin.key); seen["${h.address}:${h.port}"] = h }
-                seen.size < MAX_HOSTS || seen.containsKey("${h.address}:${h.port}") -> seen["${h.address}:${h.port}"] = h
+            if (h.session == null) {
+                val twin = seen.entries.firstOrNull { (_, old) ->
+                    old.session == null && old.name == h.name && old.port == h.port && old.address.startsWith("127.") != loop
+                }
+                if (twin != null && loop) return@synchronized
+                if (twin != null) seen.remove(twin.key)
             }
+            val endpoint = "${h.address}:${h.port}"
+            val others = seen.filterKeys { it != endpoint }.values
+            if (others.count { it.key == h.key } >= 8) return@synchronized
+            if (others.none { it.key == h.key } && others.distinctBy { it.key }.size >= MAX_HOSTS) return@synchronized
+            seen[endpoint] = h
         }
 
         private fun run() {

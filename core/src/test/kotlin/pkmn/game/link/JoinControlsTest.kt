@@ -1,6 +1,12 @@
 package pkmn.game.link
 
 import pkmn.engine.link.LinkAddress
+import pkmn.engine.link.LinkRole
+import pkmn.engine.link.LoopbackLink
+import pkmn.engine.campaign.GameContext
+import pkmn.engine.campaign.WorldContent
+import pkmn.engine.data.Dex
+import pkmn.engine.data.DirectoryContentSource
 import pkmn.game.PkmnGame
 import pkmn.game.Platform
 import pkmn.game.input.Button
@@ -38,6 +44,33 @@ class JoinControlsTest {
         }
         tap(Button.START)
         assertEquals(expected, result)
+    }
+
+    @Test fun cancelWhileWaitingForOffer() {
+        val content = WorldContent(DirectoryContentSource(File(System.getProperty("pkmn.assets"))))
+        val dex = Dex.loadDefault()
+        fun trainer(name: String, seed: Long): GameContext {
+            val ctx = GameContext(dex, content, GameContext.newGame(content, name, "f", "KAI", seed))
+            for (id in listOf("pidgey", "pikachu")) ctx.acquire(ctx.factory.create(id, 20, ctx.rng), false)
+            return ctx
+        }
+        val link = LoopbackLink({ 0L })
+        val ctx = trainer("ARI", 1)
+        val a = LinkTradeScreen(game, ctx, LinkRole.HOST, link.a, "MIO")
+        val b = LinkTradeScreen(game, trainer("MIO", 2), LinkRole.GUEST, link.b, "ARI")
+        fun tick() {
+            game.input.update(0.016f)
+            a.update(0.016f, game.input)
+            b.linkTick()
+        }
+        repeat(3) { tick() }
+        game.input.tap(Button.A); tick()
+        assertTrue("WAIT_OFFER" in a.debugState())
+        game.input.tap(Button.B); tick()
+        assertTrue("stage=DONE" in a.debugState())
+        assertNull(ctx.state.pendingTrade)
+        assertEquals(0, ctx.state.linkRecord.trades)
+        a.onExit(); b.onExit()
     }
 
     @Test fun joinLayouts() {

@@ -5,6 +5,30 @@ import kotlin.test.*
 
 /** The announcement a host broadcasts and what the guest's list accepts from it. */
 class LinkDiscoveryTest {
+    @Test fun addressSelection() {
+        val addresses = LocalAddresses.eligible(listOf("rmnet0" to "100.64.0.1", "eth0" to "10.0.0.1",
+            "eth1" to "169.254.1.1", "wlan0" to "192.168.1.31", "lo" to "127.0.0.1"))
+        assertEquals(listOf("192.168.1.31", "10.0.0.1", "169.254.1.1"), addresses)
+        assertEquals(listOf("127.0.0.1"), LocalAddresses.eligible(emptyList()))
+    }
+
+    @Test fun multipleInterfaces() {
+        var now = 0L
+        val b = LinkDiscovery.Browser({ now }, listen = false)
+        fun record(session: String, address: String) {
+            val text = LinkDiscovery.announcement("ARI", "TRADE", 47840, session)
+            b.record(assertNotNull(LinkDiscovery.parse(text, address, now)))
+        }
+        record("a", "10.0.0.1")
+        now = 100
+        record("a", "192.168.1.31")
+        assertEquals(listOf("192.168.1.31"), b.hosts.single().alternatives)
+        now = LinkDiscovery.STALE_MS
+        assertEquals("192.168.1.31", b.hosts.single().address)
+        record("b", "192.168.1.32")
+        assertEquals(2, b.hosts.size)
+    }
+
     @Test
     fun `an announcement is read back with the sender's address`() {
         val text = LinkDiscovery.announcement("ARI", "TRADE", 47900)

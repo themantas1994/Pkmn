@@ -39,6 +39,14 @@ data class LobbyReady(val ready: Boolean, val rulesKey: String = "") : LobbyMsg
 @Serializable @SerialName("start")
 data class LobbyStart(val rules: LinkRules, val flat: Boolean, val trade: Boolean = false) : LobbyMsg
 
+/** Sent while choosing rules so a silent connection can be distinguished from an idle player. */
+@Serializable @SerialName("lobbyPulse")
+object LobbyPulse : LobbyMsg
+
+/** Last lobby message in the guest-to-host stream. No heartbeat can cross this boundary. */
+@Serializable @SerialName("started")
+object LobbyStarted : LobbyMsg
+
 /** Leaving the lobby on purpose. */
 @Serializable @SerialName("leave")
 object LobbyLeave : LobbyMsg
