@@ -99,8 +99,12 @@ comparison of BW2 and our `docs/screenshots`, plus technical write-ups (sources 
 - **Occlusion (my call).** The maps were designed top-down, so walkable tiles sit behind buildings and trees. A
   character hidden behind geometry is drawn as a dark silhouette through it (a second pass with an inverted depth
   test). Buildings stay modest, at most 2.5 units tall.
-- **Default (my call).** `Options.overworld3d` is on for desktop. On Android it stays off until the device checklist
-  passes, then a one-line change turns it on.
+- **Default (my call).** `Options.overworld3d` is a tri-state (unset, on, off): unset means the platform default
+  (on for desktop, off on Android until the device checklist passes), and only an explicit choice in the options
+  screen is stored as on or off. `saveOptions()` writes every field (`encodeDefaults = true`), so a plain Boolean would
+  freeze Android's `false` into every saved file and a later default change would never reach existing installs. The
+  rollout does include existing installs: unset follows the new default, explicit choices are preserved. Tests cover
+  loading old files without the field, and upgrades keeping explicit on and off.
 - **Heights** start from tile kinds alone (ground at 0). An optional per-map height layer comes in Phase 4.
 
 ### Battle: the 2D scene gets a camera and animation
@@ -132,8 +136,11 @@ comparison of BW2 and our `docs/screenshots`, plus technical write-ups (sources 
   yes/no prompts and the Shift prompt. Shapes and layout are original, with no hexagon-ended buttons.
 - **Input.** It drives the same menu state as `BattleMenus`, and a keyboard or gamepad cursor shows on it. A tap when
   no choice is pending counts as A. The bag and party screens stay in the game view until Phase 7.
-- **Full-screen menus (my call).** While the bag, party or summary screen is open, the panel is hidden and the D-pad
-  and A/B return, because those screens are driven by the D-pad today.
+- **Overlays without panel support (my call).** While the bag, party or summary screen, or any other overlay the panel
+  doesn't implement, is open, the panel is hidden and the D-pad and A/B return, because those are driven by the D-pad
+  today. The rule is generic: the panel is active only while `BattleScreen` itself owns input. The known overlay is
+  the forget-a-move menu that `MoveLearnFlow.offer` opens when a Pokémon already knows four moves (Up/Down, A, B).
+  Phase 1 tests, in portrait, both replacing a non-first move and cancelling.
 
 ## Phases
 
