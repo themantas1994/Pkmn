@@ -93,7 +93,7 @@ class PkmnGame(val platform: Platform, private val audioFactory: (() -> GameAudi
     override fun create() {
         batch = SpriteBatch()
         shapes = ShapeRenderer()
-        fbo = FrameBuffer(Pixmap.Format.RGBA8888, Renderer.W, Renderer.H, false)
+        fbo = FrameBuffer(Pixmap.Format.RGBA8888, Renderer.W, Renderer.H, true) // depth for the 3D overworld (docs/ds-graphics-spec.md); 2D drawing leaves depth test off
         fbo.colorBufferTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest)
         fboRegion = TextureRegion(fbo.colorBufferTexture).also { it.flip(false, true) }
         gameCam = OrthographicCamera().also { it.setToOrtho(false, Renderer.W.toFloat(), Renderer.H.toFloat()) }
@@ -186,7 +186,7 @@ class PkmnGame(val platform: Platform, private val audioFactory: (() -> GameAudi
 
         fbo.begin()
         Gdx.gl.glClearColor(0f, 0f, 0f, 1f)
-        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT or GL20.GL_DEPTH_BUFFER_BIT)
         batch.projectionMatrix = gameCam.combined
         batch.begin()
         val firstOpaque = stack.indexOfLast { it.opaque }.coerceAtLeast(0)
