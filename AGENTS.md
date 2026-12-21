@@ -33,3 +33,44 @@ or extra features, goes in the PR description as a suggestion, not in the diff.
    commands run with results, and anything skipped. Then follow `CLAUDE.md` "After every PR push".
 
 Claude reviews your PRs (and you review Claude's when asked): fix the findings on the same branch with new commits.
+
+## Regras complementares de trabalho
+
+Em caso de conflito, prevalecem as instruções específicas acima.
+
+### Antes de editar
+
+- Responde em português europeu, salvo indicação em contrário. Mantém o idioma e as convenções do código, da documentação e da interface do projeto.
+- Confirma o ramo de base e o estado local com `git status --short --branch`. Preserva o trabalho em curso. Consulta as instruções da pasta, o guia do projeto e a parte relevante da integração contínua (CI).
+- Define o resultado observável e o comando que o comprova. Para um erro, começa por reproduzi-lo e deixa um teste de regressão sempre que possível.
+- Localiza os pontos de entrada, os consumidores e os testes com pesquisas específicas. Usa o mapa do projeto quando existir. Evita ler árvores inteiras, binários, ficheiros gerados e registos extensos.
+
+### Ao implementar
+
+- Faz a alteração mais pequena que resolva o pedido completo. Inclui os testes, a migração de dados e a documentação que o comportamento exigir. Separa limpezas sem relação com o pedido.
+- Reutiliza primeiro os padrões do projeto, a biblioteca padrão e as dependências instaladas. Para uma dependência nova, verifica a licença, o impacto no tamanho e o ficheiro de versões.
+- Altera a fonte dos dados gerados e executa o gerador previsto. Preserva as referências congeladas, o formato dos dados guardados e a compatibilidade das interfaces.
+- Mantém segredos, chaves de assinatura, dados pessoais e registos de sessões fora dos commits e dos relatórios.
+
+### Ao verificar e entregar
+
+- Durante a edição, começa pelo teste mais próximo da alteração. Antes da entrega, executa as verificações exigidas pelo projeto. Respeita as instruções específicas do diretório e confirma os comandos na versão atual do código.
+- Para otimizar, define primeiro a métrica, a carga e o critério de aceitação. Compara a mesma entrada nas duas revisões, no mesmo ambiente. Confirma que o resultado funcional se mantém e comunica a variação entre repetições.
+- Mantém o código de saída real de cada comando. Distingue sucesso, falha, teste omitido e verificação pendente. Mostra apenas o excerto útil de uma falha.
+- Revê o diff, incluindo ficheiros novos. Se for pedido um ramo, usa `codex/<tema>` salvo convenção local. Deixa a integração para quem mantém o projeto, salvo instrução explícita e compatível com as regras do projeto.
+- Conclui com o que mudou, os comandos executados e respetivos resultados, e o que ficou por validar.
+
+## Pkmn · Kotlin, Gradle e recursos gerados
+
+Consulta primeiro as instruções acima, `CLAUDE.md`, `STATUS.md` e `docs/REPO_MAP.md`. Confirma a etapa e a distribuição de ficheiros em `docs/ds-work-split.md` quando aplicável. Verifica o ramo predefinido no GitHub. Trabalha apenas nos ficheiros atribuídos. A integração fica a cargo de quem mantém o projeto. Preserva a configuração de CI e o histórico já publicado.
+
+### Verificação
+
+- Iteração rápida em Bash com `scripts/gates.sh test engine`, substituindo `engine` por `core` ou `tools` conforme o módulo. Para mapas e conteúdo usa `scripts/gates.sh content`.
+- Trabalha nas fontes de arte original e dados. Regenera com `./gradlew :tools:buildArt` ou `./gradlew :tools:importData` conforme a origem. Não resolvas à mão conflitos em `assets/`, `reports/` ou capturas de referência.
+- Antes do PR executa `scripts/gates.sh all`, `git diff --exit-code -- assets/` e `./gradlew :tools:apkBudget`. Lê `build/gates/` e procura `SKIP android` na saída. O script pode terminar com código zero sem o SDK.
+- Para mudanças visuais executa `tools/visual/run_scenes.sh` com Xvfb. Compara as cenas alteradas e confirma que os mapas fora da intervenção permanecem idênticos. Segue o processo local de revisão e acompanhamento da CI.
+
+### Otimização
+
+Mede separadamente os tamanhos de `assets/gfx`, APK debug, APK release e AAB release. Consulta os limites atuais em `tools/src/main/kotlin/pkmn/tools/ApkBudget.kt`. Com todos os pacotes da revisão compilados, exige `./gradlew :tools:apkBudget -Pargs=--require` para detetar artefactos em falta. Não uses resultados antigos da pasta de compilação.
