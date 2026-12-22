@@ -38,7 +38,7 @@ assets-local/                    local only, git-ignored, NEVER redistributed
 |---|---|---|
 | Desktop | `assets-local/` next to `assets/` (the working directory) | Used automatically when it exists. |
 | Android | app-internal storage `imported/` (`Context.getFilesDir()/imported/`) | Same layout as `assets-local/`, e.g. `imported/sprites/pokemon/front/pikachu.png`. Filled by an in-app import of a directory or zip with this layout. |
-| Android (personal APK) | `:android:assemblePersonalDebugWithSprites`, or `-Ppkmn.bundleLocalAssets=true` | Copies the live set `assets-local/sprites/pokemon` into the APK so the sprites ship inside it (see "One-command personal APK"). **Use this only for builds you install yourself. Never publish such an APK.** |
+| Android (personal APK) | `:android:assemblePersonalDebugWithSprites`, or any debug build | Copies the live set `assets-local/sprites/pokemon` into the APK so the sprites ship inside it (see "One-command personal APK"). **Use this only for builds you install yourself. Never publish such an APK.** |
 
 Cries use the same local override roots: `assets-local/audio/cries/` (desktop) and `imported/audio/cries/` (Android;
 the personal APK unpacks its bundled copy there on first start and again after every reinstall). See "Cries" below.
@@ -156,9 +156,10 @@ It runs three steps in one Gradle invocation, then prints the absolute APK path 
    `android/build/outputs/apk/personal/pkmn-crystalline-personal-debug.apk`. The task fails if the APK contains no
    `assets/imported/sprites/pokemon/*.png`, so it never reports a sprite build that has no sprites.
 
-The task switches `pkmn.bundleLocalAssets` on by itself, for that run only. Plain `assembleDebug` contains no local sprites unless
-you pass `-Ppkmn.bundleLocalAssets=true` yourself. Release variants can never bundle them: the local assets are a source set of
-the debug variant only, `assembleRelease`/`bundleRelease` together with the property fail immediately, and every release APK/AAB is
+Debug builds (also plain `assembleDebug`) bundle `assets-local/sprites/pokemon` and `assets-local/audio/cries` automatically
+whenever they exist, and print a "Do not publish it" warning. `-Ppkmn.bundleLocalAssets=false` leaves them out (CI passes it).
+Release variants can never bundle them: the local assets are a source set of the debug variant only,
+`assembleRelease`/`bundleRelease` together with `-Ppkmn.bundleLocalAssets=true` fail immediately, and every release APK/AAB is
 scanned afterwards for `assets/imported/` (`:android:verifyReleaseArtifacts`, `ReleaseArtifactGuard`). Without an
 Android SDK the `:android` module does not exist (see BUILD.md); `tools/build_personal_apk.sh` says so up front.
 

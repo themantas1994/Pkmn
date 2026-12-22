@@ -68,7 +68,7 @@ Full instructions, including Android signing and installation, are in [docs/BUIL
 The repository ships original art and generated placeholder Pokémon sprites. To see official sprites and hear official cries in a build **for your own device**, import them into the git-ignored `assets-local/` folder (see [docs/ASSET_IMPORT.md](docs/ASSET_IMPORT.md)) and bake them into the APK:
 
 ```sh
-./gradlew :android:assembleDebug -Ppkmn.bundleLocalAssets=true         # bundles existing assets-local/ sprites and cries
+./gradlew :android:assembleDebug                                       # bundles assets-local/ sprites and cries when present
 ./gradlew :android:assemblePersonalDebugWithSprites                    # download, style and bundle in one command
 ```
 
