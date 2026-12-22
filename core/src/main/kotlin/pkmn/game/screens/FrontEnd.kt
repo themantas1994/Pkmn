@@ -220,14 +220,16 @@ class NameInputScreen(game: PkmnGame, private val title: String, initial: String
     override fun draw(r: Renderer) {
         r.rect(0, 0, Renderer.W, Renderer.H, Palette.WINDOW)
         r.text(title, 16, 10)
-        r.frame(8, 24, Renderer.W - 16, 24)
-        r.text(text.toString() + if ((game.timeMs / 400) % 2 == 0L && text.length < maxLen) "_" else "", 20, 32)
-        r.frame(8, 52, Renderer.W - 16, 168)
-        rows.forEachIndexed { y, row -> row.forEachIndexed { x, ch -> r.text(ch.toString(), 32 + x * 22, 64 + y * 16) } }
-        r.text("DEL", 40, 64 + rows.size * 16)
-        r.text("END", 150, 64 + rows.size * 16)
-        if (onCancel != null && text.isEmpty()) r.text("B: BACK", 196, 10, small = true)
-        if (bottom) r.cursor(if (deleteSelected) 30 else 140, 64 + rows.size * 16) else r.cursor(22 + cx * 22, 64 + cy * 16)
+        r.onPanel {
+            r.window(8, 24, Renderer.W - 16, 24)
+            r.text(text.toString() + if ((game.timeMs / 400) % 2 == 0L && text.length < maxLen) "_" else "", 20, 32)
+            r.window(8, 52, Renderer.W - 16, 168)
+            rows.forEachIndexed { y, row -> row.forEachIndexed { x, ch -> r.text(ch.toString(), 32 + x * 22, 64 + y * 16) } }
+            r.text("DEL", 40, 64 + rows.size * 16)
+            r.text("END", 150, 64 + rows.size * 16)
+            if (onCancel != null && text.isEmpty()) r.text("B: BACK", 196, 10, Palette.TEXT, small = true) // above the frames
+            if (bottom) r.cursor(if (deleteSelected) 30 else 140, 64 + rows.size * 16) else r.cursor(22 + cx * 22, 64 + cy * 16)
+        }
     }
 }
 
@@ -305,15 +307,17 @@ class OptionsScreen(game: PkmnGame, private val onClose: () -> Unit) : Screen(ga
 
     override fun draw(r: Renderer) {
         r.rect(0, 0, Renderer.W, Renderer.H, Palette.WINDOW)
-        r.frame(0, 0, Renderer.W, Renderer.H)
-        r.text("OPTIONS", 16, 8)
-        val first = (cursor + 1 - VISIBLE_ROWS).coerceAtLeast(0)
-        for (i in first until minOf(entries.size, first + VISIBLE_ROWS)) {
-            val (label, value) = entries[i]
-            val y = 22 + (i - first) * 12
-            r.text(label, 20, y)
-            r.text(value(), 150, y)
-            if (i == cursor) r.cursor(10, y)
+        r.onPanel {
+            r.window(0, 0, Renderer.W, Renderer.H)
+            r.text("OPTIONS", 16, 8)
+            val first = (cursor + 1 - VISIBLE_ROWS).coerceAtLeast(0)
+            for (i in first until minOf(entries.size, first + VISIBLE_ROWS)) {
+                val (label, value) = entries[i]
+                val y = 22 + (i - first) * 12
+                r.text(label, 20, y)
+                r.text(value(), 150, y)
+                if (i == cursor) r.cursor(10, y)
+            }
         }
     }
 }

@@ -58,10 +58,12 @@ class StartMenu(game: PkmnGame, private val ow: OverworldScreen) : Screen(game) 
     override fun draw(r: Renderer) {
         val list = items
         val h = list.size * 16 + 16
-        r.frame(Renderer.W - 96, 0, 96, h)
-        list.forEachIndexed { i, s ->
-            r.text(s, Renderer.W - 80, 10 + i * 16)
-            if (i == cursor) r.cursor(Renderer.W - 90, 10 + i * 16)
+        r.onPanel {
+            r.window(Renderer.W - 96, 0, 96, h)
+            list.forEachIndexed { i, s ->
+                r.text(s, Renderer.W - 80, 10 + i * 16)
+                if (i == cursor) r.cursor(Renderer.W - 90, 10 + i * 16)
+            }
         }
     }
 }
@@ -230,8 +232,10 @@ class PartyScreen(
             if (sel) r.cursor(0, y + 8)
         }
         val msg = prompt ?: if (swapFrom >= 0) "Move to where?" else if (mode == Mode.BATTLE) "Choose a POKéMON." else "Choose a POKéMON."
-        r.frame(0, Renderer.H - 32, Renderer.W, 32)
-        r.text(msg, 12, Renderer.H - 20)
+        r.onPanel {
+            r.window(0, Renderer.H - 32, Renderer.W, 32)
+            r.text(msg, 12, Renderer.H - 20)
+        }
     }
 }
 
@@ -258,40 +262,42 @@ class SummaryScreen(game: PkmnGame, private val ctx: GameContext, private val mo
         mon.teraType?.let { r.text("TERA:${it.uppercase()}", 104, 60, Palette.type(it).cpy().mul(0.7f, 0.7f, 0.7f, 1f), small = true) }
         if (mon.shiny) r.text("★", 236, 8, Palette.RED)
         r.text("${page + 1}/$PAGES ◀▶", 196, 88, small = true)
-        r.frame(0, 100, Renderer.W, 124)
-        when (page) {
-            0 -> {
-                r.text("OT/${mon.otName}  ID ${mon.otId.toString().padStart(5, '0')}", 12, 110)
-                r.text("NATURE/${mon.nature.label.uppercase()}" + (mon.mintNature?.let { " (MINT ${it.label.uppercase()})" } ?: ""), 12, 124)
-                r.text("ABILITY/${dex.abilityOrNull(mon.ability(dex))?.name ?: "-"}", 12, 138)
-                r.text("ITEM/${mon.heldItem?.let { ctx.itemName(it) } ?: "NONE"}", 12, 152)
-                val next = mon.expToNextLevel(dex)
-                r.text("EXP ${mon.exp}", 12, 166)
-                r.text("TO NEXT LV ${next}", 12, 180)
-                r.text("BALL/${ctx.itemName(mon.ball).uppercase()}", 12, 194)
-            }
-            1 -> {
-                r.text("HP     ${mon.hp}/${mon.maxHp(dex)}", 12, 110)
-                for ((i, s) in Stat.NON_HP.withIndex()) {
-                    val mark = when (s) { mon.statNature.plus -> "+"; mon.statNature.minus -> "-"; else -> " " }
-                    r.text("${s.label.uppercase().padEnd(7)}${mon.stat(dex, s).toString().padStart(4)} $mark", 12, 124 + i * 14)
+        r.onPanel {
+            r.window(0, 100, Renderer.W, 124)
+            when (page) {
+                0 -> {
+                    r.text("OT/${mon.otName}  ID ${mon.otId.toString().padStart(5, '0')}", 12, 110)
+                    r.text("NATURE/${mon.nature.label.uppercase()}" + (mon.mintNature?.let { " (MINT ${it.label.uppercase()})" } ?: ""), 12, 124)
+                    r.text("ABILITY/${dex.abilityOrNull(mon.ability(dex))?.name ?: "-"}", 12, 138)
+                    r.text("ITEM/${mon.heldItem?.let { ctx.itemName(it) } ?: "NONE"}", 12, 152)
+                    val next = mon.expToNextLevel(dex)
+                    r.text("EXP ${mon.exp}", 12, 166)
+                    r.text("TO NEXT LV ${next}", 12, 180)
+                    r.text("BALL/${ctx.itemName(mon.ball).uppercase()}", 12, 194)
                 }
-                r.text("EV ${mon.evs.total}/510", 12, 196, small = true)
-                r.text(dex.abilityOrNull(mon.ability(dex))?.shortDesc?.take(40) ?: "", 12, 208, small = true)
-            }
-            2 -> {
-                // Individual values (0-31) and effort values (max 252 each, 510 total) behind the stats on page 2.
-                r.text("STAT      IV   EV", 12, 110)
-                for ((i, s) in Stat.entries.withIndex()) {
-                    val mark = when (s) { mon.statNature.plus -> "+"; mon.statNature.minus -> "-"; else -> " " }
-                    r.text("${s.label.uppercase().take(7).padEnd(7)}$mark ${mon.ivs[s].toString().padStart(3)}  ${mon.evs[s].toString().padStart(3)}", 12, 124 + i * 12)
+                1 -> {
+                    r.text("HP     ${mon.hp}/${mon.maxHp(dex)}", 12, 110)
+                    for ((i, s) in Stat.NON_HP.withIndex()) {
+                        val mark = when (s) { mon.statNature.plus -> "+"; mon.statNature.minus -> "-"; else -> " " }
+                        r.text("${s.label.uppercase().padEnd(7)}${mon.stat(dex, s).toString().padStart(4)} $mark", 12, 124 + i * 14)
+                    }
+                    r.text("EV ${mon.evs.total}/510", 12, 196, small = true)
+                    r.text(dex.abilityOrNull(mon.ability(dex))?.shortDesc?.take(40) ?: "", 12, 208, small = true)
                 }
-                r.text("TOTAL EV ${mon.evs.total}/510", 12, 198, small = true)
-            }
-            else -> mon.moves.forEachIndexed { i, s ->
-                val m = dex.moveOrNull(s.id) ?: return@forEachIndexed
-                r.text(m.name.uppercase(), 12, 110 + i * 26)
-                r.text("${m.type.uppercase()} ${m.category.take(4).uppercase()}  PP ${s.pp}/${s.maxPp(dex)}", 20, 121 + i * 26, small = true)
+                2 -> {
+                    // Individual values (0-31) and effort values (max 252 each, 510 total) behind the stats on page 2.
+                    r.text("STAT      IV   EV", 12, 110)
+                    for ((i, s) in Stat.entries.withIndex()) {
+                        val mark = when (s) { mon.statNature.plus -> "+"; mon.statNature.minus -> "-"; else -> " " }
+                        r.text("${s.label.uppercase().take(7).padEnd(7)}$mark ${mon.ivs[s].toString().padStart(3)}  ${mon.evs[s].toString().padStart(3)}", 12, 124 + i * 12)
+                    }
+                    r.text("TOTAL EV ${mon.evs.total}/510", 12, 198, small = true)
+                }
+                else -> mon.moves.forEachIndexed { i, s ->
+                    val m = dex.moveOrNull(s.id) ?: return@forEachIndexed
+                    r.text(m.name.uppercase(), 12, 110 + i * 26)
+                    r.text("${m.type.uppercase()} ${m.category.take(4).uppercase()}  PP ${s.pp}/${s.maxPp(dex)}", 20, 121 + i * 26, small = true)
+                }
             }
         }
     }

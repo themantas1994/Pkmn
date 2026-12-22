@@ -74,7 +74,7 @@ class ScriptHost(
                 val decor: ((pkmn.game.gfx.Renderer) -> Unit)? = badge?.let { art ->
                     { r ->
                         val x = (pkmn.game.gfx.Renderer.W - 48) / 2; val y = TextBox.BOX_Y - 64
-                        r.frame(x - 6, y - 6, 60, 60)
+                        r.window(x - 6, y - 6, 60, 60)
                         r.draw(art, x.toFloat(), y.toFloat(), 48f, 48f)
                     }
                 }

@@ -176,33 +176,35 @@ class BagScreen(
     override fun draw(r: Renderer) {
         r.rect(0, 0, Renderer.W, Renderer.H, Palette.WINDOW)
         val names = listOf("ITEMS", "MEDICINE", "BALLS", "BERRIES", "TMs", "KEY ITEMS")
-        r.frame(0, 0, Renderer.W, 24)
-        r.text("◀ ${names[pocket]} ▶", 12, 8)
-        val list = items()
-        r.frame(0, 24, Renderer.W, 144)
-        for (i in 0 until 8) {
-            val idx = scroll + i
-            if (idx > list.size) break
-            val y = 34 + i * 16
-            if (idx == list.size) r.text("CANCEL", 20, y)
-            else {
-                val (id, qty) = list[idx]
-                val ballIcon = if (dex.itemOrNull(id)?.isPokeball == true) r.assets.ball(id) else null
-                if (ballIcon != null) {
-                    r.draw(ballIcon, 20, y - 4)
-                    r.text(ctx.itemName(id).uppercase().take(18), 40, y)
-                } else r.text(ctx.itemName(id).uppercase().take(20), 20, y)
-                if (dex.itemOrNull(id)?.category != ItemCategory.KEY && !id.startsWith("tm:")) r.text("×${qty.toString().padStart(3)}", 204, y)
+        r.onPanel {
+            r.window(0, 0, Renderer.W, 24)
+            r.text("◀ ${names[pocket]} ▶", 12, 8)
+            val list = items()
+            r.window(0, 24, Renderer.W, 144)
+            for (i in 0 until 8) {
+                val idx = scroll + i
+                if (idx > list.size) break
+                val y = 34 + i * 16
+                if (idx == list.size) r.text("CANCEL", 20, y)
+                else {
+                    val (id, qty) = list[idx]
+                    val ballIcon = if (dex.itemOrNull(id)?.isPokeball == true) r.assets.ball(id) else null
+                    if (ballIcon != null) {
+                        r.draw(ballIcon, 20, y - 4)
+                        r.text(ctx.itemName(id).uppercase().take(18), 40, y)
+                    } else r.text(ctx.itemName(id).uppercase().take(20), 20, y)
+                    if (dex.itemOrNull(id)?.category != ItemCategory.KEY && !id.startsWith("tm:")) r.text("×${qty.toString().padStart(3)}", 204, y)
+                }
+                if (idx == cursor) r.cursor(10, y)
             }
-            if (idx == cursor) r.cursor(10, y)
+            r.window(0, 168, Renderer.W, 56)
+            val sel = list.getOrNull(cursor)?.first
+            val desc = when {
+                sel == null -> "Close the BAG."
+                sel.startsWith("tm:") -> dex.moveOrNull(sel.removePrefix("tm:"))?.shortDesc ?: ""
+                else -> dex.itemOrNull(sel)?.shortDesc ?: ""
+            }
+            r.assets.font6.wrap(desc, 40).take(3).forEachIndexed { i, l -> r.text(l, 10, 178 + i * 12, small = true) }
         }
-        r.frame(0, 168, Renderer.W, 56)
-        val sel = list.getOrNull(cursor)?.first
-        val desc = when {
-            sel == null -> "Close the BAG."
-            sel.startsWith("tm:") -> dex.moveOrNull(sel.removePrefix("tm:"))?.shortDesc ?: ""
-            else -> dex.itemOrNull(sel)?.shortDesc ?: ""
-        }
-        r.assets.font6.wrap(desc, 40).take(3).forEachIndexed { i, l -> r.text(l, 10, 178 + i * 12, small = true) }
     }
 }

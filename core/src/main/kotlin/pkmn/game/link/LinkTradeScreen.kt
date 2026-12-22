@@ -196,22 +196,24 @@ class LinkTradeScreen(
     override fun draw(r: Renderer) {
         r.rect(0, 0, Renderer.W, Renderer.H, Palette.WINDOW)
         when (val v = view()) {
-            Phase.SYNC -> { r.frame(0, 0, Renderer.W, Renderer.H); r.text("TRADE", 16, 10); r.text("Checking with ${tx.remoteName}...", 16, 40); r.text("B: CANCEL", 12, 200, small = true) }
+            Phase.SYNC -> { r.window(0, 0, Renderer.W, Renderer.H); r.onPanel { r.text("TRADE", 16, 10); r.text("Checking with ${tx.remoteName}...", 16, 40); r.text("B: CANCEL", 12, 200, small = true) } }
             Phase.PICK -> drawPick(r)
             Phase.SCENE, Phase.MESSAGE -> drawScene(r)
-            Phase.CLOSING -> { r.frame(0, 0, Renderer.W, Renderer.H); r.text("TRADE", 16, 10) }
+            Phase.CLOSING -> { r.window(0, 0, Renderer.W, Renderer.H); r.onPanel { r.text("TRADE", 16, 10) } }
             else -> {
                 drawOffers(r)
-                r.frame(0, 168, Renderer.W, 56)
-                when (v) {
-                    Phase.WAIT_OFFER -> { r.text("Waiting for ${tx.remoteName.take(12)}...", 12, 180); r.text("B: CANCEL", 12, 200, small = true) }
-                    Phase.CONFIRM -> {
-                        r.text("CONFIRM", 32, 180); r.text("CANCEL", 32, 198); r.cursor(18, 180 + cursor.coerceIn(0, 1) * 18)
-                        r.text("Trade these two?", 112, 188, small = true)
+                r.window(0, 168, Renderer.W, 56)
+                r.onPanel {
+                    when (v) {
+                        Phase.WAIT_OFFER -> { r.text("Waiting for ${tx.remoteName.take(12)}...", 12, 180); r.text("B: CANCEL", 12, 200, small = true) }
+                        Phase.CONFIRM -> {
+                            r.text("CONFIRM", 32, 180); r.text("CANCEL", 32, 198); r.cursor(18, 180 + cursor.coerceIn(0, 1) * 18)
+                            r.text("Trade these two?", 112, 188, small = true)
+                        }
+                        Phase.WAIT_CONFIRM -> { r.text("Waiting for ${tx.remoteName.take(12)}...", 12, 180); r.text("B: CANCEL", 12, 200, small = true) }
+                        Phase.SAVING -> { r.text("Saving...", 12, 180); r.text("Please wait. Don't turn the game off.", 12, 200, small = true) }
+                        else -> {}
                     }
-                    Phase.WAIT_CONFIRM -> { r.text("Waiting for ${tx.remoteName.take(12)}...", 12, 180); r.text("B: CANCEL", 12, 200, small = true) }
-                    Phase.SAVING -> { r.text("Saving...", 12, 180); r.text("Please wait. Don't turn the game off.", 12, 200, small = true) }
-                    else -> {}
                 }
             }
         }
@@ -243,9 +245,11 @@ class LinkTradeScreen(
             r.text("L${e.level}" + if (e.shiny) " *" else "", 166, y + 13, small = true)
         }
         if (tx.remoteParty.isEmpty()) r.text("...", 170, 40)
-        r.frame(0, 168, Renderer.W, 56)
-        r.text("Choose a POKéMON to trade.", 12, 180)
-        r.text("B: CANCEL", 12, 204, small = true)
+        r.window(0, 168, Renderer.W, 56)
+        r.onPanel {
+            r.text("Choose a POKéMON to trade.", 12, 180)
+            r.text("B: CANCEL", 12, 204, small = true)
+        }
     }
 
     /** Local offer on the left, the friend's on the right (once it is in). */
@@ -268,23 +272,25 @@ class LinkTradeScreen(
 
     /** The two Pokémon cross over a short arc and end up on the other side. */
     private fun drawScene(r: Renderer) {
-        r.frame(0, 0, Renderer.W, Renderer.H)
-        r.text("TRADE", 16, 10)
-        val mine = tx.localOffer ?: return
-        val theirs = tx.remoteOffer ?: return
-        val dur = sceneSeconds
-        val p = (sceneT / dur).coerceIn(0f, 1f)
-        val m = ((p - 0.2f) / 0.6f).coerceIn(0f, 1f)
-        val e = m * m * (3 - 2 * m)
-        val still = game.options.reduceMotion
-        val eased = if (still) (if (p >= 0.5f) 1f else 0f) else e
-        val arc = if (still) 0f else Math.sin(Math.PI * m).toFloat() * 30f
-        val leftX = 24f; val rightX = 168f
-        r.draw(r.assets.pokemon(mine.speciesId, if (mine.shiny) "front-shiny" else "front"), leftX + (rightX - leftX) * eased, 64f - arc, 64f, 64f)
-        r.draw(r.assets.pokemon(theirs.speciesId, if (theirs.shiny) "front-shiny" else "front"), rightX + (leftX - rightX) * eased, 64f + arc, 64f, 64f)
-        r.text(tx.localName.take(12), 24, 142, small = true)
-        r.text(tx.remoteName.take(12), 168, 142, small = true)
-        if (p < 1f) r.text("Trading" + ".".repeat(((sceneT * 3).toInt() % 3) + 1), 16, 170)
+        r.window(0, 0, Renderer.W, Renderer.H)
+        r.onPanel {
+            r.text("TRADE", 16, 10)
+            val mine = tx.localOffer ?: return@onPanel
+            val theirs = tx.remoteOffer ?: return@onPanel
+            val dur = sceneSeconds
+            val p = (sceneT / dur).coerceIn(0f, 1f)
+            val m = ((p - 0.2f) / 0.6f).coerceIn(0f, 1f)
+            val e = m * m * (3 - 2 * m)
+            val still = game.options.reduceMotion
+            val eased = if (still) (if (p >= 0.5f) 1f else 0f) else e
+            val arc = if (still) 0f else Math.sin(Math.PI * m).toFloat() * 30f
+            val leftX = 24f; val rightX = 168f
+            r.draw(r.assets.pokemon(mine.speciesId, if (mine.shiny) "front-shiny" else "front"), leftX + (rightX - leftX) * eased, 64f - arc, 64f, 64f)
+            r.draw(r.assets.pokemon(theirs.speciesId, if (theirs.shiny) "front-shiny" else "front"), rightX + (leftX - rightX) * eased, 64f + arc, 64f, 64f)
+            r.text(tx.localName.take(12), 24, 142, small = true)
+            r.text(tx.remoteName.take(12), 168, 142, small = true)
+            if (p < 1f) r.text("Trading" + ".".repeat(((sceneT * 3).toInt() % 3) + 1), 16, 170)
+        }
     }
 }
 

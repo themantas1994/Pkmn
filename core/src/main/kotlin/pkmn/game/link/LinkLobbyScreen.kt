@@ -430,7 +430,7 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
             r.text(m.species(dex).name.take(10), 158, y + 2, small = true)
             r.text("L${m.level}", 158, y + 11, small = true)
         }
-        r.frame(0, 168, Renderer.W, 56)
+        r.window(0, 168, Renderer.W, 56)
         when {
             lb.reconnecting -> { r.text("Link lost. Reconnecting...", 12, 180); r.text("${(lb.reconnectLeftMs() + 999) / 1000}s", 12, 200, small = true) }
             notice != null -> r.font(notice!!) { lines -> lines.take(2).forEachIndexed { i, l -> r.text(l, 12, 180 + i * 14) } }
@@ -499,56 +499,58 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
 
     override fun draw(r: Renderer) {
         r.rect(0, 0, Renderer.W, Renderer.H, Palette.WINDOW)
-        r.frame(0, 0, Renderer.W, Renderer.H)
-        val picking = stage == Stage.STARTING && battle?.let { it.pickCount > 0 && it.battle == null && it.remoteTeam != null } == true
-        if (stage != Stage.UNFINISHED && !picking) r.text("LINK", 16, 10)
-        when (stage) {
-            Stage.MENU -> {
-                val items = menuItems
-                items.forEachIndexed { i, s -> r.text(s, 32, 34 + i * 16, if (s == UNFINISHED) Palette.RED else Palette.TEXT); if (i == cursor) r.cursor(18, 34 + i * 16) }
-                if (ctx.state.pendingTrade == null) {
-                    r.text("Same Wi-Fi or hotspot only.", 16, 140, small = true)
-                    r.text("Trades save automatically.", 16, 152, small = true)
-                } else r.text("A link trade is unfinished.", 16, 152, small = true)
-            }
-            Stage.UNFINISHED -> { drawUnfinished(r); return }
-            Stage.BROWSING -> {
-                val hosts = hostList.visible
-                r.text("Games on this network:", 16, 30, small = true)
-                hosts.forEachIndexed { i, h ->
-                    val y = 46 + i * 18
-                    r.text(h.name.take(12), 32, y); r.text(h.mode, 140, y, small = true); r.text(h.address, 140, y + 9, small = true)
-                    if (i == hostList.selectedRow) r.cursor(18, y)
+        r.window(0, 0, Renderer.W, Renderer.H)
+        r.onPanel {
+            val picking = stage == Stage.STARTING && battle?.let { it.pickCount > 0 && it.battle == null && it.remoteTeam != null } == true
+            if (stage != Stage.UNFINISHED && !picking) r.text("LINK", 16, 10)
+            when (stage) {
+                Stage.MENU -> {
+                    val items = menuItems
+                    items.forEachIndexed { i, s -> r.text(s, 32, 34 + i * 16, if (s == UNFINISHED) Palette.RED else r.ink); if (i == cursor) r.cursor(18, 34 + i * 16) }
+                    if (ctx.state.pendingTrade == null) {
+                        r.text("Same Wi-Fi or hotspot only.", 16, 140, small = true)
+                        r.text("Trades save automatically.", 16, 152, small = true)
+                    } else r.text("A link trade is unfinished.", 16, 152, small = true)
                 }
-                if (hosts.isEmpty()) r.text(if (browser?.listening == false) "Can't search on this device." else "Searching...", 32, 50)
-                if (browser?.incompatibleNearby == true) {
-                    r.text("Different Link version nearby.", 16, 156, small = true)
-                    r.text("Update both games.", 16, 168, small = true)
-                } else {
-                    r.text("None found? Go back and use", 16, 156, small = true)
-                    r.text("JOIN WITH A CODE.", 16, 168, small = true)
+                Stage.UNFINISHED -> { drawUnfinished(r); return@onPanel }
+                Stage.BROWSING -> {
+                    val hosts = hostList.visible
+                    r.text("Games on this network:", 16, 30, small = true)
+                    hosts.forEachIndexed { i, h ->
+                        val y = 46 + i * 18
+                        r.text(h.name.take(12), 32, y); r.text(h.mode, 140, y, small = true); r.text(h.address, 140, y + 9, small = true)
+                        if (i == hostList.selectedRow) r.cursor(18, y)
+                    }
+                    if (hosts.isEmpty()) r.text(if (browser?.listening == false) "Can't search on this device." else "Searching...", 32, 50)
+                    if (browser?.incompatibleNearby == true) {
+                        r.text("Different Link version nearby.", 16, 156, small = true)
+                        r.text("Update both games.", 16, 168, small = true)
+                    } else {
+                        r.text("None found? Go back and use", 16, 156, small = true)
+                        r.text("JOIN WITH A CODE.", 16, 168, small = true)
+                    }
+                    r.text("A: JOIN  B: BACK", 16, 200, small = true)
                 }
-                r.text("A: JOIN  B: BACK", 16, 200, small = true)
+                Stage.HOSTING -> {
+                    r.text("Tell your friend this CODE:", 16, 36, small = true)
+                    val code = addresses.firstOrNull()?.let { LinkAddress.encode(it) } ?: "-------"
+                    r.text(code, 16, 52)
+                    r.text(addresses.firstOrNull() ?: "", 16, 70, small = true)
+                    addresses.drop(1).take(3).forEachIndexed { i, a -> r.text("${LinkAddress.encode(a)}  $a", 16, 84 + i * 12, small = true) }
+                    if (addresses.firstOrNull() == "127.0.0.1") r.text("No network found: this device only.", 16, 128, small = true)
+                    r.text("MODE: " + if (hostTrade) "TRADE" else "BATTLE", 16, 142)
+                    r.text("Waiting for a friend...", 16, 164)
+                    r.text("A: CHANGE MODE  B: CANCEL", 16, 200, small = true)
+                }
+                Stage.CONNECTING -> { r.text("Connecting...", 16, 40); r.text("B: CANCEL", 16, 200, small = true) }
+                Stage.CHECKING -> { r.text("Checking the other game...", 16, 40); r.text("B: CANCEL", 16, 200, small = true) }
+                Stage.LOBBY -> drawLobby(r)
+                Stage.STARTING -> battle?.takeIf { it.pickCount > 0 && it.battle == null && it.remoteTeam != null }?.let { drawPick(r, it); return@onPanel } ?: r.text("Starting the battle...", 16, 40)
+                Stage.BATTLE -> {}
+                Stage.DONE -> {}
             }
-            Stage.HOSTING -> {
-                r.text("Tell your friend this CODE:", 16, 36, small = true)
-                val code = addresses.firstOrNull()?.let { LinkAddress.encode(it) } ?: "-------"
-                r.text(code, 16, 52)
-                r.text(addresses.firstOrNull() ?: "", 16, 70, small = true)
-                addresses.drop(1).take(3).forEachIndexed { i, a -> r.text("${LinkAddress.encode(a)}  $a", 16, 84 + i * 12, small = true) }
-                if (addresses.firstOrNull() == "127.0.0.1") r.text("No network found: this device only.", 16, 128, small = true)
-                r.text("MODE: " + if (hostTrade) "TRADE" else "BATTLE", 16, 142)
-                r.text("Waiting for a friend...", 16, 164)
-                r.text("A: CHANGE MODE  B: CANCEL", 16, 200, small = true)
-            }
-            Stage.CONNECTING -> { r.text("Connecting...", 16, 40); r.text("B: CANCEL", 16, 200, small = true) }
-            Stage.CHECKING -> { r.text("Checking the other game...", 16, 40); r.text("B: CANCEL", 16, 200, small = true) }
-            Stage.LOBBY -> drawLobby(r)
-            Stage.STARTING -> battle?.takeIf { it.pickCount > 0 && it.battle == null && it.remoteTeam != null }?.let { drawPick(r, it); return } ?: r.text("Starting the battle...", 16, 40)
-            Stage.BATTLE -> {}
-            Stage.DONE -> {}
+            notice?.let { n -> r.window(0, 168, Renderer.W, 56); r.font(n) { lines -> lines.take(3).forEachIndexed { i, l -> r.text(l, 12, 178 + i * 14) } } }
         }
-        notice?.let { n -> r.frame(0, 168, Renderer.W, 56); r.font(n) { lines -> lines.take(3).forEachIndexed { i, l -> r.text(l, 12, 178 + i * 14) } } }
     }
 
     private fun Renderer.font(t: String, f: (List<String>) -> Unit) = f(assets.font8.wrap(t, 29))
@@ -617,28 +619,30 @@ class LinkResultScreen(game: PkmnGame, private val lb: LockstepBattle, private v
 
     override fun draw(r: Renderer) {
         r.rect(0, 0, Renderer.W, Renderer.H, Palette.WINDOW)
-        r.frame(0, 0, Renderer.W, Renderer.H)
-        r.text("LINK BATTLE", 16, 10)
-        val res = result
-        val foe = lb.remoteName ?: "your friend"
-        val mySide = if (lb.role == LinkRole.HOST) 0 else 1
-        when (res) {
-            null -> r.text("Waiting for $foe...", 16, 60)
-            is LinkResult.Completed -> {
-                r.text(when (res.winnerSide) { null -> "IT'S A DRAW"; mySide -> "YOU WON!"; else -> "YOU LOST..." }, 16, 50)
-                r.text("vs ${foe.take(18)}", 16, 70)
-                r.text("Both games agree:", 16, 100, small = true)
-                r.text(res.hash.take(16), 16, 114, small = true)
-                r.text("Nothing was saved or lost.", 16, 140, small = true)
+        r.window(0, 0, Renderer.W, Renderer.H)
+        r.onPanel {
+            r.text("LINK BATTLE", 16, 10)
+            val res = result
+            val foe = lb.remoteName ?: "your friend"
+            val mySide = if (lb.role == LinkRole.HOST) 0 else 1
+            when (res) {
+                null -> r.text("Waiting for $foe...", 16, 60)
+                is LinkResult.Completed -> {
+                    r.text(when (res.winnerSide) { null -> "IT'S A DRAW"; mySide -> "YOU WON!"; else -> "YOU LOST..." }, 16, 50)
+                    r.text("vs ${foe.take(18)}", 16, 70)
+                    r.text("Both games agree:", 16, 100, small = true)
+                    r.text(res.hash.take(16), 16, 114, small = true)
+                    r.text("Nothing was saved or lost.", 16, 140, small = true)
+                }
+                is LinkResult.Voided -> {
+                    r.text("NO RESULT", 16, 50)
+                    r.text(voidText(res.reason), 16, 70, small = true)
+                    r.text("The battle doesn't count.", 16, 100, small = true)
+                    r.text("Nothing was saved or lost.", 16, 114, small = true)
+                }
             }
-            is LinkResult.Voided -> {
-                r.text("NO RESULT", 16, 50)
-                r.text(voidText(res.reason), 16, 70, small = true)
-                r.text("The battle doesn't count.", 16, 100, small = true)
-                r.text("Nothing was saved or lost.", 16, 114, small = true)
-            }
+            if (res != null) r.text("A: OK", 16, 200, small = true)
         }
-        if (res != null) r.text("A: OK", 16, 200, small = true)
     }
 
     private fun voidText(v: VoidReason) = when (v) {

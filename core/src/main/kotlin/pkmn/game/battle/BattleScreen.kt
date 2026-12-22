@@ -130,7 +130,6 @@ class BattleScreen(
         val SILENCE_NOTICE_MS = pkmn.engine.link.LinkTimeouts().silenceNoticeMs
         /** How far the player's Pokémon stands below the scene edge, behind the message box. */
         const val BACK_SINK = 16f
-        val PANEL = Color(1f, 1f, 1f, 0.88f)
     }
 
     private class BallSprite(var x: Float, var y: Float, var open: Boolean = false, var wobble: Float = 0f, var stars: Float = 0f, val itemId: String? = null)
@@ -945,7 +944,7 @@ class BattleScreen(
     }
 
     /** Dark translucent battle panel (DS spec, "HUD and message box"). */
-    private fun panel(r: Renderer, x: Int, y: Int, w: Int, h: Int) = r.tint(PANEL) { r.frame(x, y, w, h, alt = true) }
+    private fun panel(r: Renderer, x: Int, y: Int, w: Int, h: Int) = r.window(x, y, w, h, Palette.PANEL)
 
     private fun statusTag(r: Renderer, s: String?, x: Int, y: Int) {
         val cell = when (s) { "brn" -> 0; "par" -> 1; "psn", "tox" -> 2; "slp" -> 3; "frz" -> 4; else -> return }

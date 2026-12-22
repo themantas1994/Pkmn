@@ -48,8 +48,10 @@ class PokedexScreen(game: PkmnGame, private val ctx: GameContext) : Screen(game)
             }
             return
         }
-        r.frame(0, 0, Renderer.W, 24)
-        r.text("POKéDEX  SEEN ${st.seen.size}  OWN ${st.caught.size}", 8, 8)
+        r.onPanel {
+            r.window(0, 0, Renderer.W, 24)
+            r.text("POKéDEX  SEEN ${st.seen.size}  OWN ${st.caught.size}", 8, 8)
+        }
         for (i in 0 until 11) {
             val idx = scroll + i
             if (idx >= list.size) break
@@ -213,8 +215,10 @@ class BoxScreen(game: PkmnGame, private val ctx: GameContext, private val op: Op
 
     override fun draw(r: Renderer) {
         r.rect(0, 0, Renderer.W, Renderer.H, Palette.WINDOW)
-        r.frame(0, 0, Renderer.W, 24)
-        r.text("BOX ${box + 1}  (SELECT: next box)", 8, 8)
+        r.onPanel {
+            r.window(0, 0, Renderer.W, 24)
+            r.text("BOX ${box + 1}  (SELECT: next box)", 8, 8)
+        }
         val b = ctx.state.boxes[box]
         for (i in 0 until 30) {
             val x = 8 + (i % 6) * 40; val y = 30 + (i / 6) * 28
@@ -222,11 +226,13 @@ class BoxScreen(game: PkmnGame, private val ctx: GameContext, private val op: Op
             b[i]?.let { r.draw(r.assets.icon(it.speciesId), x + 6f, y + 1f, 24f, 24f) }
         }
         val sel = b[cursor]
-        r.frame(0, 172, Renderer.W, 52)
-        if (sel != null) {
-            r.text("${sel.displayName(ctx.dex)}  L${sel.level}", 12, 182)
-            r.text(sel.species(ctx.dex).types.joinToString("/").uppercase(), 12, 196)
-        } else r.text(if (op == Op.WITHDRAW) "Choose a POKéMON to withdraw." else "Choose a POKéMON to release.", 12, 182)
+        r.onPanel {
+            r.window(0, 172, Renderer.W, 52)
+            if (sel != null) {
+                r.text("${sel.displayName(ctx.dex)}  L${sel.level}", 12, 182)
+                r.text(sel.species(ctx.dex).types.joinToString("/").uppercase(), 12, 196)
+            } else r.text(if (op == Op.WITHDRAW) "Choose a POKéMON to withdraw." else "Choose a POKéMON to release.", 12, 182)
+        }
     }
 }
 
@@ -274,8 +280,10 @@ class TownMapScreen(game: PkmnGame, private val ctx: GameContext, private val ow
         if (here != null && here.regionX >= 0 && (game.timeMs / 300) % 2 == 0L) r.text("★", here.regionX * 8, here.regionY * 8 - 2, Palette.HIGHLIGHT)
         val list = if (flyMode) visitedTowns else towns
         val sel = list.getOrNull(cursor)
-        r.frame(0, Renderer.H - 32, Renderer.W, 32)
-        r.text(if (flyMode) "FLY TO: ${sel?.location ?: "-"}" else (sel?.location ?: here?.location ?: ""), 12, Renderer.H - 20)
+        r.onPanel {
+            r.window(0, Renderer.H - 32, Renderer.W, 32)
+            r.text(if (flyMode) "FLY TO: ${sel?.location ?: "-"}" else (sel?.location ?: here?.location ?: ""), 12, Renderer.H - 20)
+        }
         sel?.let { r.outline(it.regionX * 8 - 2, it.regionY * 8 - 2, 12, 12, Palette.HIGHLIGHT) }
     }
 }
@@ -298,8 +306,10 @@ class QuestScreen(game: PkmnGame, private val ctx: GameContext) : Screen(game) {
 
     override fun draw(r: Renderer) {
         r.rect(0, 0, Renderer.W, Renderer.H, Palette.WINDOW)
-        r.frame(0, 0, Renderer.W, 24)
-        r.text("QUESTS", 8, 8)
+        r.onPanel {
+            r.window(0, 0, Renderer.W, 24)
+            r.text("QUESTS", 8, 8)
+        }
         val list = entries
         if (list.isEmpty()) { r.text("No quests yet.", 16, 40); return }
         val top = listWindowTop(cursor, list.size, 7)
@@ -311,10 +321,12 @@ class QuestScreen(game: PkmnGame, private val ctx: GameContext) : Screen(game) {
         }
         val q = list.getOrNull(cursor) ?: return
         val def = ctx.content.quests[q.id]
-        r.frame(0, 136, Renderer.W, 88)
-        val step = def?.steps?.getOrNull(q.step)
-        val body = (def?.description ?: "") + if (!q.completed && step != null) "\nNEXT: $step" else if (q.completed) "\nCompleted!" else ""
-        r.assets.font6.wrap(body, 40).take(6).forEachIndexed { i, l -> r.text(l, 10, 146 + i * 12, small = true) }
+        r.onPanel {
+            r.window(0, 136, Renderer.W, 88)
+            val step = def?.steps?.getOrNull(q.step)
+            val body = (def?.description ?: "") + if (!q.completed && step != null) "\nNEXT: $step" else if (q.completed) "\nCompleted!" else ""
+            r.assets.font6.wrap(body, 40).take(6).forEachIndexed { i, l -> r.text(l, 10, 146 + i * 12, small = true) }
+        }
     }
 }
 
@@ -326,32 +338,34 @@ class TrainerCardScreen(game: PkmnGame, private val ctx: GameContext) : Screen(g
     override fun draw(r: Renderer) {
         val s = ctx.state
         r.rect(0, 0, Renderer.W, Renderer.H, Palette.WINDOW)
-        r.frame(0, 0, Renderer.W, Renderer.H)
-        r.text("TRAINER CARD", 16, 12)
-        r.text("NAME/${s.playerName}", 16, 32)
-        r.text("ID No./${s.trainerId.toString().padStart(5, '0')}", 16, 46)
-        r.text("MONEY/¥${s.money}", 16, 60)
-        r.text("POKéDEX/${s.caught.size}", 16, 74)
-        val t = s.playTimeMs / 60000
-        r.text("TIME/${t / 60}:${(t % 60).toString().padStart(2, '0')}", 16, 88)
-        r.text("BADGES", 16, 112)
-        for (i in 1..8) {
-            val got = i in s.badges
-            val x = 16 + (i - 1) * 28
-            val art = r.assets.badge(i)
-            if (art != null) {
-                // Earned: full colour. Unearned: dark silhouette of the same shape.
-                if (got) r.draw(art, x - 1, 124) else r.tint(LOCKED_BADGE) { r.draw(art, x - 1, 124) }
-            } else {
-                r.rect(x, 126, 22, 22, if (got) Palette.HIGHLIGHT else Palette.SHADE)
-                r.text(i.toString(), x + 8, 132, if (got) Palette.TEXT else Palette.GREY)
+        r.onPanel {
+            r.window(0, 0, Renderer.W, Renderer.H)
+            r.text("TRAINER CARD", 16, 12)
+            r.text("NAME/${s.playerName}", 16, 32)
+            r.text("ID No./${s.trainerId.toString().padStart(5, '0')}", 16, 46)
+            r.text("MONEY/¥${s.money}", 16, 60)
+            r.text("POKéDEX/${s.caught.size}", 16, 74)
+            val t = s.playTimeMs / 60000
+            r.text("TIME/${t / 60}:${(t % 60).toString().padStart(2, '0')}", 16, 88)
+            r.text("BADGES", 16, 112)
+            for (i in 1..8) {
+                val got = i in s.badges
+                val x = 16 + (i - 1) * 28
+                val art = r.assets.badge(i)
+                if (art != null) {
+                    // Earned: full colour. Unearned: dark silhouette of the same shape.
+                    if (got) r.draw(art, x - 1, 124) else r.tint(LOCKED_BADGE) { r.draw(art, x - 1, 124) }
+                } else {
+                    r.rect(x, 126, 22, 22, if (got) Palette.HIGHLIGHT else Palette.SHADE)
+                    r.text(i.toString(), x + 8, 132, if (got) Palette.TEXT else Palette.GREY)
+                }
             }
+            ctx.content.info.badges.lastOrNull { it.number in s.badges }?.let { r.text("Latest: ${it.name} Badge", 16, 160) }
+            val lr = s.linkRecord
+            r.text("LINK  WON ${lr.won}  LOST ${lr.lost}${if (lr.drawn > 0) "  DRAW ${lr.drawn}" else ""}  VOID ${lr.voided}", 16, 184, small = true)
+            r.text("LINK TRADES ${lr.trades}", 16, 196, small = true)
+            r.assets.trainerPortrait(if (s.playerGender == "f") "player_f" else "player_m")?.let { r.draw(it, 176, 20) }
         }
-        ctx.content.info.badges.lastOrNull { it.number in s.badges }?.let { r.text("Latest: ${it.name} Badge", 16, 160) }
-        val lr = s.linkRecord
-        r.text("LINK  WON ${lr.won}  LOST ${lr.lost}${if (lr.drawn > 0) "  DRAW ${lr.drawn}" else ""}  VOID ${lr.voided}", 16, 184, small = true)
-        r.text("LINK TRADES ${lr.trades}", 16, 196, small = true)
-        r.assets.trainerPortrait(if (s.playerGender == "f") "player_f" else "player_m")?.let { r.draw(it, 176, 20) }
     }
 }
 
