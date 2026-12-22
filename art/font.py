@@ -1023,7 +1023,9 @@ def tall_glyph(ch):
     body, below = g[:6], g[6]
     ink = [y for y in range(6) if body[y].any()]
     out = np.zeros((TALL_H, g.shape[1]), dtype=bool)
-    if len(ink) >= 4 and ch != "×":  # letters and figures: double one row in each half of the ink
+    if ch == "×":  # one small cross, centred on the x-height, not spread apart like the other marks
+        out[3:7] = body[2:6]
+    elif len(ink) >= 4:  # letters and figures: double one row in each half of the ink
         half = len(ink) // 2
         upper = max(ink[:half], key=lambda y: (_repeat_score(body, y), y == ink[0] + 1))
         lower = max(ink[half:], key=lambda y: (_repeat_score(body, y), y == ink[-1] - 1))
