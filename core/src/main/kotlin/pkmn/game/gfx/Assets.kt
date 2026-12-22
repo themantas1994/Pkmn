@@ -150,6 +150,10 @@ class Assets(private val importedDir: File?, private val dex: Dex?) {
 
     fun trainerPortrait(id: String?): TextureRegion? = id?.let { region("gfx/trainers/$it.png") }
 
+    /** The full-body battle sprite of a trainer: the standing and the throwing frame of a 128x96 sheet, or null. */
+    fun trainerBattle(id: String?): Pair<TextureRegion, TextureRegion>? = id?.let { texture("gfx/trainers/${it}_full.png", quiet = true) }
+        ?.let { TextureRegion(it, 0, 0, it.width / 2, it.height) to TextureRegion(it, it.width / 2, 0, it.width / 2, it.height) }
+
     fun ui(name: String): TextureRegion? = region("gfx/ui/$name.png")
 
     /**
@@ -179,7 +183,9 @@ class Assets(private val importedDir: File?, private val dex: Dex?) {
     fun icon(speciesId: String, frame: Int = 0): TextureRegion {
         val sheet = pokemon(speciesId, "icon")
         val w = sheet.regionWidth; val h = sheet.regionHeight
-        if (h <= w) return sheet
+        // Imported icons are wider than tall with air at the sides: the centre square keeps them undistorted.
+        if (h < w) return TextureRegion(sheet.texture, sheet.regionX + (w - h) / 2, sheet.regionY, h, h)
+        if (h == w) return sheet
         val n = h / w
         return TextureRegion(sheet.texture, sheet.regionX, sheet.regionY + Math.floorMod(frame, n) * w, w, w)
     }

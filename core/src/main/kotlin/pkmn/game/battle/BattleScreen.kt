@@ -122,6 +122,7 @@ class BattleScreen(
     private var damageNumber: DamageNumber? = null
     private var shake = 0f
     private var portrait = 0f // 0 hidden right, 1 fully in
+    private var trainerThrowing = false
     private var showBalls = true
     private var ended = false
     private var finishing = false
@@ -164,7 +165,8 @@ class BattleScreen(
             say("${trainerTitle()} wants to battle!")
             steps.add(Step.Do { flow.startPresenting() })
             // The trainer steps aside before throwing the first Poké Ball.
-            play(Clip("intro_out", clipTime("victory_slide", 0.7f) * 0.6f, onUpdate = { portrait = 1f - Ease.inQuad(it) }, onEnd = { portrait = 0f }))
+            play(Clip("intro_out", clipTime("victory_slide", 0.7f) * 0.6f, onStart = { trainerThrowing = true },
+                onUpdate = { portrait = 1f - Ease.inQuad(it) }, onEnd = { portrait = 0f; trainerThrowing = false }))
         } else if (link != null) {
             say("${link.remoteName ?: "Your friend"} wants to battle!")
             steps.add(Step.Do { flow.startPresenting() })
@@ -809,8 +811,11 @@ class BattleScreen(
             }
 
             if (trainer != null && portrait > 0f) {
-                val p = r.assets.trainerPortrait(trainer.portrait ?: ctx.content.trainerClasses[trainer.trainerClass]?.portrait)
-                if (p != null) r.draw(p, Renderer.W - (Renderer.W - 160) * portrait, 16f)
+                val id = trainer.portrait ?: ctx.content.trainerClasses[trainer.trainerClass]?.portrait
+                val full = r.assets.trainerBattle(id)
+                // the full body stands on the foe's platform; art without one keeps the bust
+                if (full != null) r.draw(if (trainerThrowing) full.second else full.first, Renderer.W - (Renderer.W - 164) * portrait, 2f)
+                else r.assets.trainerPortrait(id)?.let { r.draw(it, Renderer.W - (Renderer.W - 160) * portrait, 16f) }
             }
             drawMon(r, foe, 148f + sx, 0f)
             drawMon(r, local, 16f + sx, 64f + BACK_SINK)

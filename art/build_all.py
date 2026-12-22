@@ -176,6 +176,7 @@ def validate():
     for cid in CHAR_IDS:
         check_size(os.path.join(G, "chars", cid + ".png"), (48, 96))
         check_size(os.path.join(G, "trainers", cid + ".png"), (64, 64))
+        check_size(os.path.join(G, "trainers", cid + "_full.png"), (128, 96))
     for v in ("player_m_run", "player_f_run"):
         check_size(os.path.join(G, "chars", v + ".png"), (48, 96))
     for v in ("player_m_bike", "player_f_bike", "player_m_surf", "player_f_surf"):

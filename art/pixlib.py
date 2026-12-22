@@ -142,12 +142,23 @@ def _chunk(tag, data):
 
 
 def save_png(img, path):
-    """Write RGBA PNG with stored (uncompressed) deflate blocks so the bytes never depend on a zlib build."""
+    """Write a PNG with stored (uncompressed) deflate blocks so the bytes never depend on a zlib build.
+
+    Art with at most 256 colours is written indexed (a byte per pixel instead of four), the rest as RGBA.
+    """
     os.makedirs(os.path.dirname(path), exist_ok=True)
     img = img.convert("RGBA")
     w, h = img.size
-    raw = img.tobytes()
-    stride = w * 4
+    pixels = np.asarray(img).reshape(-1, 4)
+    colours, index = np.unique(pixels, axis=0, return_inverse=True)
+    extra = b""
+    if len(colours) <= 256:
+        depth_type = (8, 3)
+        raw, stride = index.astype(np.uint8).tobytes(), w
+        extra = _chunk(b"PLTE", colours[:, :3].astype(np.uint8).tobytes()) + _chunk(b"tRNS", colours[:, 3].astype(np.uint8).tobytes())
+    else:
+        depth_type = (8, 6)
+        raw, stride = img.tobytes(), w * 4
     scan = b"".join(b"\x00" + raw[y * stride:(y + 1) * stride] for y in range(h))
     blocks = [b"\x78\x01"]
     for i in range(0, max(len(scan), 1), 65535):
@@ -155,7 +166,7 @@ def save_png(img, path):
         final = 1 if i + 65535 >= len(scan) else 0
         blocks.append(struct.pack("<BHH", final, len(part), len(part) ^ 0xFFFF) + part)
     blocks.append(struct.pack(">I", zlib.adler32(scan) & 0xFFFFFFFF))
-    png = (b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+    png = (b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, *depth_type, 0, 0, 0)) + extra
            + _chunk(b"IDAT", b"".join(blocks)) + _chunk(b"IEND", b""))
     with open(path, "wb") as f:
         f.write(png)

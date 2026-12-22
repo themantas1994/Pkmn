@@ -16,6 +16,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from palettes import EXT, ext_palette  # noqa: E402
 import pixlib  # noqa: E402
 from chars import CHARACTERS, K, W, S, P, palette_for  # noqa: E402
 
@@ -360,21 +361,6 @@ def back_portrait(cid, spec):
     return shade(p)
 
 
-# Extended 16-slot palette: slots 0-3 are the character's 4 palette roles, 4-8 are derived shades.
-HI, SH = 0.28, 0.30
-EXT = {"W_sh": 4, "S_hi": 5, "S_sh": 6, "P_hi": 7, "P_sh": 8}
-
-
-def _mix(c, to, f):
-    return tuple(int(round((a + (b - a) * f) / 8)) * 8 for a, b in zip(c, to))
-
-
-def ext_palette(pal):
-    """4 role colours -> 9 colours: highlight / shadow ramps for skin and role colour, grey shade for white."""
-    w, s, pr, k = [tuple(c[:3]) for c in pal]
-    return [w, s, pr, k, _mix(w, k, 0.22), _mix(s, w, HI), _mix(s, k, SH), _mix(pr, w, HI), _mix(pr, k, SH)]
-
-
 def shade(p):
     """Light from the upper left: per layer, the far corner of its bounding box gets the shadow tone and the near
     corner the highlight tone. Only pixels still holding the layer's own colour are shaded, so stamped face detail
@@ -410,6 +396,67 @@ def _seg(x0, y0, x1, y1, r):
     return (XC - (x0 + t * dx)) ** 2 + (YC - (y0 + t * dy)) ** 2 <= r * r
 
 
+BODY_H = 96
+
+
+def full_body(cid, spec, throwing=False):
+    """A standing 64x96 battle sprite: the portrait's head over a drawn torso, arms and legs in the same colours.
+    With [throwing] the right arm is raised, holding a ball."""
+    mapping = spec[3]
+    bust = portrait_shaded(cid, spec)
+    yy, xx = np.mgrid[0:BODY_H, 0:N] + 0.5
+    g = np.full((BODY_H, N), -1, np.int8)
+    ramp = {S: (EXT["S_hi"], S, EXT["S_sh"]), P: (EXT["P_hi"], P, EXT["P_sh"]), W: (W, W, EXT["W_sh"]), K: (K, K, K)}
+    cx = HCX + 0.5
+    top = SHOULDER - 1
+
+    def part(mask, base, centre, half):
+        ring = np.zeros_like(mask)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            ring |= np.roll(np.roll(mask, dy, 0), dx, 1)
+        g[ring & ~mask] = K
+        hi, mid, lo = ramp[base]
+        g[mask] = mid
+        g[mask & (xx < centre - half * 0.45)] = hi
+        g[mask & (xx > centre + half * 0.4)] = lo
+
+    def limb(x0, y0, x1, y1, r):
+        dx, dy = x1 - x0, y1 - y0
+        t = np.clip(((xx - x0) * dx + (yy - y0) * dy) / (dx * dx + dy * dy), 0, 1)
+        return (xx - (x0 + t * dx)) ** 2 + (yy - (y0 + t * dy)) ** 2 <= r * r
+
+    def disc(x, y, r):
+        return (xx - x) ** 2 + (yy - y) ** 2 <= r * r
+
+    outer = mapping.get("o", P)
+    legs = mapping.get("d", K)
+    for side in (-1, 1):
+        x = cx + side * 6
+        part(limb(x, 66, x + side, 87, 4.6), legs, x, 5)
+        part((np.abs(xx - (x + side * 2)) <= 6) & (yy >= 88) & (yy <= 93), K, x, 6)
+    half = 15 - (yy - top) * 0.16
+    torso = (yy >= top) & (yy <= 68) & (np.abs(xx - cx) <= half)
+    part(torso, outer, cx, 14)
+    part(torso & (np.abs(xx - cx) <= 3.5) & (yy < 62), mapping.get("c", W), cx, 4)
+    g[(np.abs(yy - 63) < 1) & torso] = K  # belt
+    for side in (-1, 1):
+        sx, sy = cx + side * 15, top + 5
+        if throwing and side == 1:
+            hx, hy = cx + 25, top - 14
+            part(limb(sx, sy, cx + 24, top + 2, 3.8) | limb(cx + 24, top + 2, hx, hy + 4, 3.2), outer, cx + 24, 4)
+            part(disc(hx, hy, 5), W, hx, 5)
+            g[disc(hx, hy, 5) & (yy < hy)] = P
+            g[disc(hx, hy, 5) & (np.abs(yy - hy) < 1)] = K
+            part(disc(hx - 1, hy + 5, 3.5), S, hx - 1, 4)
+        else:
+            hx, hy = sx + side * 4, sy + 20
+            part(limb(sx, sy, hx, hy - 2, 3.8), outer, (sx + hx) / 2, 4)
+            part(disc(hx, hy + 1, 3.8), S, hx, 4)
+    head = bust[:SHOULDER + 1]
+    g[:SHOULDER + 1][head >= 0] = head[head >= 0]
+    return g
+
+
 def throw_sheet(cid="kid"):
     """trainer_throw.png: 64x128, two 64x64 frames (hand raised, hand thrown forward) of one generic trainer."""
     spec = CHARACTERS[cid]
@@ -441,6 +488,12 @@ def build():
         img = to_img(a, palette_for(spec))
         assert img.size == (64, 64)
         pixlib.save_png(img, os.path.join(out, cid + ".png"))
+        # battle sprite: standing, then throwing
+        sheet_full = np.hstack([full_body(cid, spec), full_body(cid, spec, throwing=True)])
+        rgba = np.zeros((BODY_H, 2 * N, 4), np.uint8)
+        for i, c in enumerate(ext_palette(palette_for(spec))):
+            rgba[sheet_full == i] = (*c, 255)
+        pixlib.save_png(Image.fromarray(rgba, "RGBA"), os.path.join(out, cid + "_full.png"))
     sheet = throw_sheet()
     ext = ext_palette(palette_for(CHARACTERS["kid"]))
     img = np.zeros((128, 64, 4), np.uint8)
