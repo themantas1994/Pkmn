@@ -44,7 +44,9 @@ Cries use the same local override roots: `assets-local/audio/cries/` (desktop) a
 the personal APK unpacks its bundled copy there on first start and again after every reinstall). See "Cries" below.
 
 Lookup order for one sprite: local override → bundled `assets/` → the same kind for the species' `baseSpecies` →
-a placeholder. A missing file is never an error at runtime. The import log lists sprites that PokeAPI does not provide.
+a placeholder. The placeholder is generated at runtime (`PlaceholderSprites.kt`): an abstract 96×96 shape of the species'
+body plan in shaded type colours, sized by its height, with a separate back view, a palette-swapped shiny and the dex number.
+A missing shiny file uses the plain file; a species with no file at all gets the shiny placeholder. A missing file is never an error at runtime. The import log lists sprites that PokeAPI does not provide.
 
 ## Importing sprites from PokeAPI
 

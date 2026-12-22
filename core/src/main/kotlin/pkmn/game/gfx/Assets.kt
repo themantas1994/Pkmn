@@ -186,7 +186,11 @@ class Assets(private val importedDir: File?, private val dex: Dex?) {
                 importedTexture(path)?.let { return@getOrPut TextureRegion(it) }
                 texture(path, quiet = true)?.let { return@getOrPut TextureRegion(it) }
             }
-            if (kind.endsWith("shiny")) return@getOrPut pokemon(speciesId, kind.removeSuffix("-shiny"))
+            if (kind.endsWith("shiny")) {
+                val plain = pokemon(speciesId, kind.removeSuffix("-shiny"))
+                if (plain.texture !in generated) return@getOrPut plain
+                break // no art at all: the placeholder has its own shiny palette
+            }
         }
         noteMissing("pokemon:$kind/$speciesId")
         TextureRegion(PlaceholderSprites.generate(speciesId, kind, dex, retainedPixmaps).also { generated.add(it) })
