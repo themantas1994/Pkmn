@@ -45,6 +45,18 @@ fun secret(prop: String, env: String): String? = (findProperty(prop) as String?)
 val releaseKeystore: File? = (secret("pkmn.release.storeFile", "PKMN_KEYSTORE_FILE")?.let { rootProject.file(it) } ?: rootProject.file("release.keystore")).takeIf { it.isFile }
 val allowDebugSignedRelease = (findProperty("pkmn.release.allowDebugSigning") as String?)?.toBoolean() == true
 
+// Dev builds (docs/BUILD.md "Updating a dev build"). Android updates an installed app only with an APK signed by the same key,
+// and every machine makes its own debug key. Machines that share one dev keystore build APKs that update each other and keep
+// the save. It is kept outside the repository.
+val requestedDevKeystore = secret("pkmn.debug.storeFile", "PKMN_DEBUG_KEYSTORE_FILE")?.let { rootProject.file(it) }
+if (requestedDevKeystore != null && !requestedDevKeystore.isFile) // falling back would sign with another key, silently
+    throw GradleException("pkmn.debug.storeFile / PKMN_DEBUG_KEYSTORE_FILE points to no file: $requestedDevKeystore")
+val devKeystore: File? = requestedDevKeystore ?: File(System.getProperty("user.home"), ".android/pkmn-dev.keystore").takeIf { it.isFile }
+gradle.taskGraph.whenReady {
+    if (devKeystore == null && allTasks.any { it.project == project && it.name == "packageDebug" })
+        logger.warn("pkmn: no dev keystore (~/.android/pkmn-dev.keystore), so this APK is signed with this machine's own debug key and cannot update an install built elsewhere.")
+}
+
 android {
     namespace = "pkmn.android"
     compileSdk = 35
@@ -66,6 +78,15 @@ android {
     }
 
     signingConfigs {
+        // the dev keystore is an ordinary Android debug keystore, with the standard debug passwords and alias
+        devKeystore?.let { ks ->
+            getByName("debug") {
+                storeFile = ks
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
         // The keystore and passwords come from Gradle properties or the environment and are never committed.
         releaseKeystore?.let { ks ->
             create("release") {
