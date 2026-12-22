@@ -1,5 +1,7 @@
 package pkmn.game.overworld
 
+import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.Color
 import pkmn.engine.battle.Battle
 import pkmn.engine.battle.BattleOutcome
@@ -19,6 +21,7 @@ import pkmn.game.battle.BattleScreen
 import pkmn.game.gfx.MapLayer
 import pkmn.game.gfx.Palette
 import pkmn.game.gfx.Renderer
+import pkmn.game.gfx3d.*
 import pkmn.game.input.Button
 import pkmn.game.input.InputState
 import pkmn.game.screens.*
@@ -31,6 +34,8 @@ import pkmn.game.ui.say
  */
 class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), AutosaveAware {
     private val content = ctx.content
+    private val graphics = GraphicsIndex(game.contentSource)
+    private var frameDt = 0f
     private val rules = OverworldRules(ctx)
     private val state get() = ctx.state
     lateinit var baseMap: MapData
@@ -83,6 +88,8 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
         player.sprite = playerSprite()
         loadMap(state.map, state.x, state.y, Facing.parse(state.facing), initial = true)
     }
+
+    override fun onExit() { game.assets.releaseMapScene() }
 
     // ================================================================= map loading
 
@@ -226,6 +233,7 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
     private var pendingNicknamesChecked = false
 
     override fun update(dt: Float, input: InputState) {
+        frameDt = dt
         if (!scriptBusy && state.pendingTradeEvolution != null) {
             val pending = ctx.pendingTradeEvolution()
             if (pending != null) {
@@ -325,10 +333,15 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
             }
             is StepResult.Transfer -> {
                 val fromMap = baseMap.id
-                loadMap(r.map, r.x, r.y, dir)
-                player.fromX = r.x - dir.dx; player.fromY = r.y - dir.dy
-                player.progress = 0f; player.tilesPerSecond = speed(running); player.stepParity = !player.stepParity
-                if (fromMap == baseMap.id) player.teleport(r.x, r.y)
+                fun transfer() {
+                    loadMap(r.map, r.x, r.y, dir)
+                    player.fromX = r.x - dir.dx; player.fromY = r.y - dir.dy
+                    player.progress = 0f; player.tilesPerSecond = speed(running); player.stepParity = !player.stepParity
+                    if (fromMap == baseMap.id) player.teleport(r.x, r.y)
+                }
+                if (edgeFade(graphics[fromMap], graphics[r.map], game.options, game.platform.isMobile))
+                    fadeOut { transfer(); fadeIn {} }
+                else transfer()
             }
             is StepResult.Bump -> {
                 if (r.reason == "boulder" && pushBoulder(dir)) return
@@ -854,11 +867,92 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
     // ================================================================= drawing
 
     override fun draw(r: Renderer) {
-        val camX = player.pixelX() + 8 - Renderer.W / 2 + if (shake > 0) ((game.timeMs / 30) % 3 - 1) * 2 else 0
+        val shakeX = if (shake > 0) ((game.timeMs / 30) % 3 - 1).toInt() * 2 else 0
+        val camX = player.pixelX() + 8 - Renderer.W / 2 + shakeX
         val camY = player.pixelY().let { if (player.jumping) (player.fromY + (player.y - player.fromY) * player.progress) * 16f else it } + 8 - Renderer.H / 2
-        r.rect(0, 0, Renderer.W, Renderer.H, if (baseMap.indoor || baseMap.environment == "cave") Palette.BLACK else Color.valueOf("306830"))
         val outdoor = !baseMap.indoor && baseMap.environment != "cave"
+        r.rect(0, 0, Renderer.W, Renderer.H, if (outdoor) Color.valueOf("306830") else Palette.BLACK)
         val light = if (outdoor) ctx.lightTint().let { Color(it.r, it.g, it.b, 1f) } else Color.WHITE
+        val night = outdoor && ctx.lightPhase() == LightPhase.NIGHT
+        val scene = if (graphics[map.id].enabled(game.options, game.platform.isMobile)) {
+            draw3d(r, light, night, shakeX)
+        } else {
+            r.assets.releaseMapScene()
+            draw2d(r, camX, camY, light, night)
+            null
+        }
+        // Transient effects stay in logical screen pixels in either renderer.
+        fun position(x: Float, y: Float): Pair<Float, Float> {
+            if (scene == null) return x * 16f - camX to y * 16f - camY
+            val point = scene.camera.project(x + .5f, scene.height(x.toInt(), y.toInt()), y + .5f)
+            return point.x - 8 to point.y - 8
+        }
+        doorAnim?.let { d ->
+            // The player steps into the opened, dark doorway (drawn over them as it opens), then the warp fades to white.
+            val (x, y) = position(d[0], d[1])
+            r.rect(x + 2, y - 4, 12f, 19f, Color(0.09f, 0.06f, 0.06f, 0.85f * d[2]))
+        }
+        pickupAnim?.let { a ->
+            val t = a[2]
+            val (x, y) = position(a[0], a[1])
+            val px = x + 8; val py = y + 8
+            for (i in 0 until 4) {
+                val ang = i * Math.PI / 2 + t * 3
+                val rad = 4 + 10 * t
+                r.rect(px + (kotlin.math.cos(ang) * rad).toFloat() - 1, py + (kotlin.math.sin(ang) * rad).toFloat() - 1 - 6 * t, 2f, 2f, Palette.HIGHLIGHT)
+            }
+        }
+        // Tall grass covers the walker's feet and rustles when stepped in.
+        for (g in rustles) {
+            val (gx, gy) = position(g[0], g[1])
+            val k = 1f - g[2] / 0.3f
+            for (i in 0 until 3) r.rect(gx + 2 + i * 5, gy + 10 - 3 * k - (i % 2) * 2, 2f, 3f, Color(0.18f, 0.45f, 0.2f, k))
+        }
+        drawAtmosphere(r, scene)
+        if (popupTimer > 0 && popupText != null) {
+            val w = r.textWidth(popupText!!) + 20
+            r.frame(4, 4, w, 24)
+            r.text(popupText!!, 14, 12)
+        }
+        if (fade > 0) r.rect(0f, 0f, Renderer.W.toFloat(), Renderer.H.toFloat(), Color(fadeColor.r, fadeColor.g, fadeColor.b, fade))
+        battleIntro?.let { t ->
+            if (t < 0.45f) {
+                if ((t * 13).toInt() % 2 == 0) r.rect(0f, 0f, Renderer.W.toFloat(), Renderer.H.toFloat(), Color(1f, 1f, 1f, 0.75f))
+            } else {
+                // Horizontal bands close from the top and bottom toward the middle.
+                val k = ((t - 0.45f) / 0.55f).coerceIn(0f, 1f)
+                val bands = 7
+                val bh = Renderer.H / (2f * bands)
+                for (i in 0 until bands) {
+                    val h = bh * (k * bands - i).coerceIn(0f, 1f)
+                    r.rect(0f, i * bh, Renderer.W.toFloat(), h, Palette.BLACK)
+                    r.rect(0f, Renderer.H - i * bh - h, Renderer.W.toFloat(), h, Palette.BLACK)
+                }
+            }
+        }
+    }
+
+    private fun draw3d(r: Renderer, light: Color, night: Boolean, shakeX: Int): MapScene {
+        r.batch.end()
+        try {
+            val resources = r.assets.world3d
+            val scene = resources.sceneFor(map, content, graphics)
+            scene.camera.follow(player.centreX, scene.actorHeight(player), player.groundZ, frameDt, shakeX)
+            frameDt = 0f
+            scene.draw(game.timeMs, light, night)
+            val all = drawOrder(actors.values.filter { it.visible }, player)
+            resources.billboards.draw(scene, rules, all, player, light, game.timeMs, game.options.reduceMotion, appearing, clearAnim)
+            return scene
+        } finally {
+            Gdx.gl.glDepthMask(true)
+            Gdx.gl.glDepthFunc(GL20.GL_LEQUAL)
+            Gdx.gl.glDisable(GL20.GL_DEPTH_TEST)
+            Gdx.gl.glDisable(GL20.GL_BLEND)
+            r.batch.begin()
+        }
+    }
+
+    private fun draw2d(r: Renderer, camX: Float, camY: Float, light: Color, night: Boolean) {
         fun drawMaps(overhang: Boolean) = r.tint(light) {
             drawMap(r, map, 0, 0, camX, camY, border = true, overhang = overhang)
             for (c in map.connections) {
@@ -873,7 +967,7 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
             }
         }
         drawMaps(overhang = false)
-        if (outdoor && ctx.lightPhase() == LightPhase.NIGHT) drawWindowLights(r, camX, camY)
+        if (night) drawWindowLights(r, camX, camY)
         r.tint(light.cpy().lerp(Color.WHITE, 0.35f)) {
             // Items and obstacles.
             for (it in map.items) if (!it.hidden && rules.itemVisible(map, it)) {
@@ -898,47 +992,6 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
                 r.draw(grassFeet, a.x * 16f - camX, a.y * 16f - camY + 10)
         }
         drawMaps(overhang = true) // overhang layer: tree tops, roof edges, arches are drawn over the player
-        doorAnim?.let { d ->
-            // The player steps into the opened, dark doorway (drawn over them as it opens), then the warp fades to white.
-            r.rect(d[0] * 16f - camX + 2, d[1] * 16f - camY - 4, 12f, 19f, Color(0.09f, 0.06f, 0.06f, 0.85f * d[2]))
-        }
-        pickupAnim?.let { a ->
-            val t = a[2]
-            val px = a[0] * 16f - camX + 8; val py = a[1] * 16f - camY + 8
-            for (i in 0 until 4) {
-                val ang = i * Math.PI / 2 + t * 3
-                val rad = 4 + 10 * t
-                r.rect(px + (kotlin.math.cos(ang) * rad).toFloat() - 1, py + (kotlin.math.sin(ang) * rad).toFloat() - 1 - 6 * t, 2f, 2f, Palette.HIGHLIGHT)
-            }
-        }
-        // Tall grass covers the walker's feet and rustles when stepped in.
-        for (g in rustles) {
-            val gx = g[0] * 16f - camX; val gy = g[1] * 16f - camY
-            val k = 1f - g[2] / 0.3f
-            for (i in 0 until 3) r.rect(gx + 2 + i * 5, gy + 10 - 3 * k - (i % 2) * 2, 2f, 3f, Color(0.18f, 0.45f, 0.2f, k))
-        }
-        drawAtmosphere(r)
-        if (popupTimer > 0 && popupText != null) {
-            val w = r.textWidth(popupText!!) + 20
-            r.frame(4, 4, w, 24)
-            r.text(popupText!!, 14, 12)
-        }
-        if (fade > 0) r.rect(0f, 0f, Renderer.W.toFloat(), Renderer.H.toFloat(), Color(fadeColor.r, fadeColor.g, fadeColor.b, fade))
-        battleIntro?.let { t ->
-            if (t < 0.45f) {
-                if ((t * 13).toInt() % 2 == 0) r.rect(0f, 0f, Renderer.W.toFloat(), Renderer.H.toFloat(), Color(1f, 1f, 1f, 0.75f))
-            } else {
-                // Horizontal bands close from the top and bottom toward the middle.
-                val k = ((t - 0.45f) / 0.55f).coerceIn(0f, 1f)
-                val bands = 7
-                val bh = Renderer.H / (2f * bands)
-                for (i in 0 until bands) {
-                    val h = bh * (k * bands - i).coerceIn(0f, 1f)
-                    r.rect(0f, i * bh, Renderer.W.toFloat(), h, Palette.BLACK)
-                    r.rect(0f, Renderer.H - i * bh - h, Renderer.W.toFloat(), h, Palette.BLACK)
-                }
-            }
-        }
     }
 
     /** Draws the ground and objects layers (below the player) or, with [overhang], only the overhang layer (above the player). */
@@ -1018,7 +1071,16 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
         }
     }
 
-    private fun drawAtmosphere(r: Renderer) {
+    private fun drawAtmosphere(r: Renderer, scene: MapScene?) {
+        if (scene != null) for (a in actors.values + player) {
+            if (!a.visible) continue
+            a.emote?.let {
+                val point = scene.camera.project(a.centreX, scene.actorHeight(a), a.groundZ)
+                val head = point.y.toInt() - 22 - (a.lift * 16).toInt()
+                r.frame(point.x.toInt() - 9, head - 18, 18, 16)
+                r.text(it, point.x.toInt() - 3, head - 14)
+            }
+        }
         val outdoor = !baseMap.indoor && baseMap.environment != "cave"
         if (outdoor) {
             when (baseMap.weather) {
@@ -1044,8 +1106,9 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
             }
         }
         if (baseMap.dark && !flashUsed) {
-            val cx = player.pixelX() + 8 - (player.pixelX() + 8 - Renderer.W / 2)
-            val cy = Renderer.H / 2f
+            val point = scene?.camera?.project(player.centreX, scene.actorHeight(player), player.groundZ)
+            val cx = point?.x ?: (player.pixelX() + 8 - (player.pixelX() + 8 - Renderer.W / 2))
+            val cy = point?.y ?: (Renderer.H / 2f)
             val rad = 28f
             val c = Color(0f, 0f, 0f, 0.92f)
             r.rect(0f, 0f, Renderer.W.toFloat(), cy - rad, c)

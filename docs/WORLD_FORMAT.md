@@ -72,6 +72,63 @@ hidden ether1 12 3 ether                # hidden item (found by interacting; nev
 trigger 9 0 2 1 script=leave_town unless=got_starter if=other_flag   # step-on trigger area x y w h
 obstacle 5 5 cut flag=cut_route1_1      # cut | smash | boulder: object drawn over the ground tile; place it on walkable ground
 ```
+## 3D rendering and compiled placements
+
+Add a standalone `render3d` line outside the layout to opt one map into perspective rendering.
+The default is 2D even if another map with the same layout has been converted. Moving, scripts,
+collision and warps still use the tile grid. The 3D OVERWORLD option can override the platform
+default (AUTO enables 3D on desktop and leaves it off on Android). Switching views on a connecting
+edge uses a fade. The portion of an unconverted neighbour visible from a 3D map uses flat tile art.
+
+`./gradlew :tools:buildArt` generates `assets/gfx/kit3d/`. Its `kit.json` contains two dictionaries.
+`buildings` maps each prefab id to a node name. `tiles` maps each metatile name to a record with
+a `kind` and the following properties. Model names refer to nodes in the single G3DJ document
+`kit.g3dj.json`. Its atlas is `atlas.png`. Models use tile units, with X east, Y up and Z south.
+
+| Kind | Rendering |
+|---|---|
+| `flat` | Both layers of the 2D tile on a horizontal quad, with animation frames when present |
+| `block` | Box `model` with top and side textures, scaled to `height` |
+| `prop` | `model` on an optional `ground` metatile |
+| `step`, `bridge` | Ledge or deck `model` with a walking surface at `height` |
+| `water` | Animated tile with a negative `height` |
+| `part` | Covered by a stamp or by the `owner` metatile at relative offset (`dx`, `dy`), with optional `ground` |
+
+`./gradlew :tools:compileMaps` preserves `building` and `stamp` origins in each compiled map.
+For example, `building house 5 3` adds `{"prefab":"house","x":5,"y":3}` to the `buildings` array.
+The coordinates identify the top-left corner, independent of the door. Maps without stamps omit the
+array. The compiler checks the final tiles after autotiling, stamps and overrides, plus every `tileif`
+alternative. An opted-in map with missing tile or prefab mappings fails compilation. An orphaned
+`part` warns and draws flat. The renderer reads `render3d: true` only from successfully compiled
+opt-ins and uses `flatParts` (row-major indices) for orphaned stamp parts.
+
+`reports/world-compile.json` contains `coverage3d` keyed by map id. The counts measure individual
+tile occurrences, including each conditional alternative once. Missing names and prefab ids are
+listed separately. `reports/3d-coverage.md` summarises readiness and counts across the world.
+
+### Desktop scene and build timing
+
+Run the test scene under Xvfb from the repository root with a JDK. The test entry point reads
+`scenebench [map ...]` as its first command once the GL thread reaches the overworld, then hands
+the rest of the script to desktop `Automation`. It times a fresh `MapScene` per selected map with
+the kit and map data already loaded. With no arguments it visits all opted-in maps in the campaign
+index. This command is specific to the test entry point. The normal desktop launcher and the
+Android build have no fixture on their classpaths.
+
+```sh
+./gradlew :desktop:installDist
+(
+  cd assets
+  f=../tools/src/test/resources/gfx3d
+  xvfb-run -a -s "-screen 0 1024x768x24" java -cp "../desktop/build/install/desktop/lib/*:$f" \
+    "$f/SceneAutomation.java" "$f/scene.txt" ../build/kit-scene
+)
+```
+
+The first `perf` sample uses the desktop default. The script selects OFF in the options menu for the
+second sample at the same spot, then selects ON and checks the night view and a mixed edge.
+`MapCompiler3dTest` verifies that the fixture JSON matches compilation of `kit_test.map`.
+
 ## Entrances
 
 A warp tile must look like the place it leads to: a house door must not open into a forest, a cave mouth must not open

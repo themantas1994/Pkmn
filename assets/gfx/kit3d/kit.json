@@ -1,0 +1,97 @@
+{
+  "tiles": {
+    "grass": {
+      "kind": "flat"
+    },
+    "grass_alt": {
+      "kind": "flat"
+    },
+    "flowers": {
+      "kind": "flat"
+    },
+    "path": {
+      "kind": "flat"
+    },
+    "tall_grass": {
+      "kind": "flat"
+    },
+    "sand": {
+      "kind": "flat"
+    },
+    "mountain_wall": {
+      "kind": "block",
+      "model": "stone",
+      "height": 1
+    },
+    "tree": {
+      "kind": "prop",
+      "model": "sapling",
+      "ground": "grass"
+    },
+    "tree_bottom": {
+      "kind": "prop",
+      "model": "sapling",
+      "ground": "grass"
+    },
+    "tree_top": {
+      "kind": "part",
+      "owner": "tree_bottom",
+      "dx": 0,
+      "dy": 1,
+      "ground": "grass"
+    },
+    "ledge_s": {
+      "kind": "step",
+      "model": "ledge",
+      "height": 0.5
+    },
+    "bridge_h": {
+      "kind": "bridge",
+      "model": "deck",
+      "height": 0.25
+    },
+    "water": {
+      "kind": "water",
+      "height": -0.25
+    },
+    "roof_l": {
+      "kind": "part"
+    },
+    "roof_m": {
+      "kind": "part"
+    },
+    "roof_r": {
+      "kind": "part"
+    },
+    "wall_l": {
+      "kind": "part"
+    },
+    "wall_window": {
+      "kind": "part"
+    },
+    "door": {
+      "kind": "part"
+    },
+    "wall_r": {
+      "kind": "part"
+    }
+  },
+  "buildings": {
+    "house": "shell_4x3",
+    "house_blue": "shell_4x3",
+    "lab": "shell_6x3",
+    "house_big": "shell_6x3",
+    "center": "shell_5x3",
+    "mart": "shell_4x3",
+    "gym": "shell_6x4",
+    "grove": "shell_4x3",
+    "p3a_tower": "shell_4x5",
+    "p3b_tower": "shell_6x5",
+    "p3b_league": "shell_8x4",
+    "p3c_hall": "shell_7x3",
+    "p3c_tower": "shell_5x5",
+    "p3c_shrine": "shell_5x3",
+    "p4a_lighthouse": "shell_4x4",
+    "p4a_wreck": "shell_5x2"
+  }
+}

@@ -17,6 +17,7 @@ import balls  # noqa: E402
 import chars  # noqa: E402
 import font  # noqa: E402
 import gym_tiles  # noqa: E402
+import kit3d  # noqa: E402
 import logo  # noqa: E402
 import objects  # noqa: E402
 import palettes  # noqa: E402
@@ -232,7 +233,7 @@ def validate():
 
 
 def main():
-    for mod in (font, tiles, chars, objects, trainers, ui, battle, balls, badges, logo, regionmap):
+    for mod in (font, tiles, chars, objects, trainers, ui, battle, balls, badges, logo, regionmap, kit3d):
         mod.build()
     validate()
     if "--no-previews" not in sys.argv:

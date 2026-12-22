@@ -3,10 +3,8 @@ package pkmn.tools
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.*
 import pkmn.engine.data.Dex
 import pkmn.engine.util.toId
 import pkmn.engine.world.*
@@ -54,8 +52,9 @@ class MapCompilerTool(private val root: File,
         val legend = parseLegend(File(world, "legend.txt").takeIf { it.exists() }?.readLines() ?: emptyList(), "legend.txt")
         val prefabs = HashMap(parsePrefabs(File(world, "prefabs.txt")))
         (File(world, "prefabs").listFiles { f -> f.extension == "txt" } ?: emptyArray()).sortedBy { it.name }.forEach { prefabs.putAll(parsePrefabs(it)) }
-        val maps = (File(world, "maps").listFiles { f -> f.extension == "map" } ?: emptyArray()).sortedBy { it.name }
+        val compiled = (File(world, "maps").listFiles { f -> f.extension == "map" } ?: emptyArray()).sortedBy { it.name }
             .mapNotNull { f -> try { compileMap(f, legend, prefabs, tileNames) } catch (e: CompileError) { errors.add("${f.name}:${e.line}: ${e.message}"); null } }
+        val maps = compiled.map { it.map }
         val (classes, trainers) = compileTrainers(dex)
         val encounters = compileEncounters(dex)
         val shops = compileShops(dex)
@@ -67,7 +66,7 @@ class MapCompilerTool(private val root: File,
 
         if (errors.isEmpty()) {
             outMaps.mkdirs(); outWorld.mkdirs(); outScripts.mkdirs()
-            for (m in maps) writeAtomic(File(outMaps, "${m.id}.json"), json.encodeToString(MapData.serializer(), m))
+            for (m in compiled) writeAtomic(File(outMaps, "${m.map.id}.json"), m.encode(json))
             val mapNames = maps.map { "${it.id}.json" }.toSet()
             outMaps.listFiles()?.forEach { if (it.extension == "json" && it.name !in mapNames) it.delete() }
             File(outWorld, "trainers.json").writeText(json.encodeToString(ListSerializer(TrainerDef.serializer()), trainers))
@@ -92,9 +91,13 @@ class MapCompilerTool(private val root: File,
             outScripts.listFiles()?.forEach { if (it.name !in scriptNames) it.delete() }
         }
         File(root, "reports").mkdirs()
+        File(root, "reports/3d-coverage.md").writeText(coverageReport(compiled))
         File(root, "reports/world-compile.json").writeText(Json { prettyPrint = true }.encodeToString(
             kotlinx.serialization.json.JsonObject.serializer(), kotlinx.serialization.json.buildJsonObject {
                 put("maps", kotlinx.serialization.json.JsonPrimitive(maps.size))
+                put("coverage3d", buildJsonObject {
+                    for (m in compiled) put(m.map.id, json.encodeToJsonElement(Coverage.serializer(), m.coverage))
+                })
                 put("trainers", kotlinx.serialization.json.JsonPrimitive(trainers.size))
                 put("encounterTables", kotlinx.serialization.json.JsonPrimitive(encounters.size))
                 put("scripts", kotlinx.serialization.json.JsonPrimitive(scripts.size))
@@ -120,7 +123,7 @@ class MapCompilerTool(private val root: File,
 
     // ------------------------------------------------------------------ legend / prefabs
 
-    private fun parseLegend(lines: List<String>, file: String): MutableMap<Char, String> {
+    internal fun parseLegend(lines: List<String>, file: String): MutableMap<Char, String> {
         val m = LinkedHashMap<Char, String>()
         for ((i, raw) in lines.withIndex()) {
             val line = raw.trimEnd()
@@ -132,7 +135,7 @@ class MapCompilerTool(private val root: File,
         return m
     }
 
-    private fun parsePrefabs(f: File): Map<String, Prefab> {
+    internal fun parsePrefabs(f: File): Map<String, Prefab> {
         if (!f.exists()) return emptyMap()
         val out = HashMap<String, Prefab>()
         val lines = f.readLines()
@@ -162,7 +165,73 @@ class MapCompilerTool(private val root: File,
 
     private fun kv(tokens: List<String>): Map<String, String> = tokens.filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
 
-    private fun compileMap(f: File, defaultLegend: Map<Char, String>, prefabs: Map<String, Prefab>, tileNames: Set<String>?): MapData {
+    // Keep render-only fields out of the engine's tile grid and save model.
+    @Serializable
+    internal data class Placement(val prefab: String, val x: Int, val y: Int)
+
+    @Serializable
+    internal data class Coverage(val render3d: Boolean, val mapped: Int, val total: Int,
+                                 val missing: List<String>, val missingPrefabs: List<String>, val orphanParts: Int)
+
+    internal data class CompiledMap(val map: MapData, val buildings: List<Placement>, val coverage: Coverage,
+                                    val flatParts: List<Int>) {
+        fun encode(json: Json): String = buildJsonObject {
+            json.encodeToJsonElement(MapData.serializer(), map).jsonObject.forEach { (key, value) -> put(key, value) }
+            if (buildings.isNotEmpty()) put("buildings", json.encodeToJsonElement(ListSerializer(Placement.serializer()), buildings))
+            if (coverage.render3d) {
+                put("render3d", true)
+                if (flatParts.isNotEmpty()) put("flatParts", JsonArray(flatParts.map { JsonPrimitive(it) }))
+            }
+        }.toString()
+    }
+
+    private val kit by lazy {
+        Json.parseToJsonElement(File(root, "assets/gfx/kit3d/kit.json").readText()).jsonObject
+    }
+
+    private fun coverageReport(maps: List<CompiledMap>) = buildString {
+        appendLine("# 3D coverage")
+        appendLine()
+        appendLine("${maps.count { it.coverage.render3d }}/${maps.size} maps enabled. Counts include tileif alternatives.")
+        appendLine()
+        appendLine("| Map | Enabled | Mapped / total | Orphan parts |")
+        appendLine("|---|---|---:|---:|")
+        for (m in maps) with(m.coverage) {
+            appendLine("| ${m.map.id} | ${if (render3d) "yes" else "no"} | $mapped / $total | $orphanParts |")
+        }
+    }
+
+    private fun compileGraphics(map: MapData, optIn: Boolean, buildings: List<Placement>, claimed: Set<Int>): CompiledMap {
+        val tiles = kit.getValue("tiles").jsonObject
+        val models = kit.getValue("buildings").jsonObject
+        val missing = sortedSetOf<String>()
+        val missingPrefabs = buildings.map { it.prefab }.filterNot { it in models }.distinct().sorted()
+        val flatParts = mutableListOf<Int>()
+        var mapped = 0
+        fun checkTile(name: String, x: Int, y: Int) {
+            val tile = tiles[name]?.jsonObject
+            if (tile == null) { missing.add(name); return }
+            mapped++
+            if (tile.getValue("kind").jsonPrimitive.content != "part") return
+            val index = y * map.width + x
+            val owner = tile["owner"]?.jsonPrimitive?.content
+            val owned = if (owner == null) index in claimed else
+                map.tileAt(x + tile.getValue("dx").jsonPrimitive.int, y + tile.getValue("dy").jsonPrimitive.int) == owner
+            if (!owned) {
+                flatParts.add(index)
+                warnings.add("${map.id}: orphaned part '$name' at $x,$y falls back to flat")
+            }
+        }
+        map.ground.forEachIndexed { i, t -> checkTile(map.tilePalette[t], i % map.width, i / map.width) }
+        map.flagTiles.forEach { checkTile(it.tile, it.x, it.y) }
+        if (optIn && missing.isNotEmpty()) errors.add("${map.id}: render3d missing kit mapping for ${missing.joinToString()}")
+        if (optIn && missingPrefabs.isNotEmpty()) errors.add("${map.id}: render3d missing prefab model for ${missingPrefabs.joinToString()}")
+        val ready = optIn && missing.isEmpty() && missingPrefabs.isEmpty()
+        return CompiledMap(map, buildings, Coverage(ready, mapped, map.ground.size + map.flagTiles.size,
+            missing.toList(), missingPrefabs, flatParts.size), flatParts)
+    }
+
+    internal fun compileMap(f: File, defaultLegend: Map<Char, String>, prefabs: Map<String, Prefab>, tileNames: Set<String>?): CompiledMap {
         val lines = f.readLines()
         var id = f.nameWithoutExtension
         var name = id
@@ -170,6 +239,7 @@ class MapCompilerTool(private val root: File,
         var music = "route_early"
         var environment = "plain"
         var weather: String? = null
+        var render3d = false
         var indoor = false
         var dark = false
         var regionX = -1; var regionY = -1
@@ -206,6 +276,10 @@ class MapCompilerTool(private val root: File,
                 "music" -> music = t[1]
                 "environment" -> environment = t[1]
                 "weather" -> weather = t[1].takeIf { it != "none" }
+                "render3d" -> {
+                    if (t.size != 1 || render3d) throw CompileError("expected one standalone render3d line", n)
+                    render3d = true
+                }
                 "indoor" -> indoor = true
                 "dark" -> dark = true
                 "region" -> { regionX = t[1].toInt(); regionY = t[2].toInt() }
@@ -291,11 +365,13 @@ class MapCompilerTool(private val root: File,
                 grid[y][x] = pick
             }
         }
+        val claimed = mutableSetOf<Int>()
         for (s in stamps) for ((ry, row) in s.prefab.rows.withIndex()) for ((rx, tile) in row.withIndex()) {
             if (tile == "_") continue
             val x = s.x + rx; val y = s.y + ry
             if (x !in 0 until width || y !in 0 until height) throw CompileError("prefab '${s.prefab.name}' out of bounds", s.line)
             grid[y][x] = tile
+            claimed.add(y * width + x)
         }
         for ((x, y, tile) in tileOverrides) grid[y][x] = tile
         // Obstacles are runtime objects drawn over the ground tile, so clearing them reveals the ground underneath.
@@ -313,9 +389,10 @@ class MapCompilerTool(private val root: File,
             if (ft.x !in 0 until width || ft.y !in 0 until height) throw CompileError("tileif ${ft.x},${ft.y} out of bounds", 0)
             if (tileNames != null && ft.tile !in tileNames) errors.add("${f.name}: unknown tile '${ft.tile}' in tileif")
         }
-        return MapData(id, name, width, height, "world", palette, ground, emptyList(), music, environment, weather, indoor, dark,
+        val map = MapData(id, name, width, height, "world", palette, ground, emptyList(), music, environment, weather, indoor, dark,
             regionX, regionY, location.ifEmpty { name }, flyX, flyY, connections, warps, npcs, signs, items, triggers, obstacles,
             flagTiles, encounters, onEnter, tags, zoneClass)
+        return compileGraphics(map, render3d, stamps.map { Placement(it.prefab.name, it.x, it.y) }, claimed)
     }
 
     // ------------------------------------------------------------------ trainers

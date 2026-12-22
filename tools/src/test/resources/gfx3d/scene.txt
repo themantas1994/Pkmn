@@ -1,0 +1,63 @@
+scenebench kit_test
+# Run with SceneAutomation.java (docs/WORLD_FORMAT.md).
+clock 2026-10-15T12:00
+warp kit_test 10 10 down
+wait 160
+log
+shot kit_test
+# Isolate each 600-frame sample from loading, shots, scene builds and option changes.
+wait 660
+perf
+# OPTIONS, last row, AUTO -> OFF.
+press START
+wait 8
+press UP
+wait 5
+press UP
+wait 5
+press A
+waittop OptionsScreen 90
+press UP
+wait 5
+press LEFT
+wait 5
+shot kit_options
+press B
+wait 8
+press B
+waittop OverworldScreen 90
+wait 660
+perf
+log
+shot kit_test_2d
+# OFF -> ON.
+press START
+wait 8
+press UP
+wait 5
+press UP
+wait 5
+press A
+waittop OptionsScreen 90
+press UP
+wait 5
+press LEFT
+wait 5
+press B
+wait 8
+press B
+waittop OverworldScreen 90
+clock 2026-10-15T21:00
+wait 30
+shot kit_night
+clock 2026-10-15T12:00
+warp kit_test 17 10 right
+wait 45
+shot kit_strip
+press RIGHT 4
+wait 5
+shot kit_fade
+wait 50
+log
+shot kit_arrival
+quit
