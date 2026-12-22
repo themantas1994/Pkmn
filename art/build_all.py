@@ -192,11 +192,11 @@ def validate():
         check_size(os.path.join(G, "balls", ball_id + ".png"), (16, 16))
     for n in badges.BADGES:
         check_size(os.path.join(G, "badges", f"badge_{n}.png"), (24, 24))
-    for fnt, cw in (("pixel8", 8), ("pixel6", 6)):
+    for fnt, cw, ch in (("pixel8", 8, font.TALL_H), ("pixel6", 6, 8)):
         with open(os.path.join(pixlib.ASSETS, "fonts", fnt + ".json"), encoding="utf-8") as f:
             meta = json.load(f)
         rows = (len(meta["chars"]) + 15) // 16
-        check_size(os.path.join(pixlib.ASSETS, "fonts", fnt + ".png"), (16 * cw, rows * 8))
+        check_size(os.path.join(pixlib.ASSETS, "fonts", fnt + ".png"), (16 * cw, rows * ch))
         for ch in "éÉ♂♀…’“”×▶▼★♪":
             assert ch in meta["chars"]
     # every sprite frame: <= 15 opaque colours + transparent (16-slot palette), 15-bit channels

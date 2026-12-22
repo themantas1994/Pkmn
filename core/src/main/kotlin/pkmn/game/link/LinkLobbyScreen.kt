@@ -252,8 +252,8 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
         val warning = ctx.linkTradeAbandonWarning() ?: return
         val committed = ctx.state.pendingTrade?.state == pkmn.engine.save.TradeJournalState.COMMITTED
         r.text("UNFINISHED TRADE", 16, 10)
-        r.assets.font6.wrap(summary, 38).take(4).forEachIndexed { i, l -> r.text(l, 10, 30 + i * 12, small = true) }
-        r.assets.font6.wrap(warning, 38).take(6).forEachIndexed { i, l -> r.text(l, 10, 84 + i * 12, Palette.RED, small = true) }
+        r.assets.font6.wrap(summary, 228).take(4).forEachIndexed { i, l -> r.text(l, 10, 30 + i * 12, small = true) }
+        r.assets.font6.wrap(warning, 228).take(6).forEachIndexed { i, l -> r.text(l, 10, 84 + i * 12, Palette.RED, small = true) }
         r.text("KEEP WAITING", 32, 164); r.text(if (committed) "END IT" else "CANCEL IT", 32, 182)
         r.cursor(18, 164 + cursor.coerceIn(0, 1) * 18)
         r.text("B: BACK", 16, 204, small = true)
@@ -553,13 +553,13 @@ class LinkLobbyScreen(game: PkmnGame, private val ctx: GameContext, private val 
         }
     }
 
-    private fun Renderer.font(t: String, f: (List<String>) -> Unit) = f(assets.font8.wrap(t, 29))
+    private fun Renderer.font(t: String, f: (List<String>) -> Unit) = f(assets.font8.wrap(t, Renderer.W - 24))
 
     private fun drawLobby(r: Renderer) {
         val s = session ?: return
         if (!s.connected || s.starting) { r.text("Checking the other game...", 16, 40); return }
-        r.text("YOU:    ${ctx.state.playerName}", 16, 28)
-        r.text("FRIEND: ${s.remoteName}", 16, 42)
+        r.text("YOU:", 16, 28); r.text(ctx.state.playerName, 72, 28)
+        r.text("FRIEND:", 16, 42); r.text(s.remoteName ?: "", 72, 42)
         val rules = s.rules
         val host = role == LinkRole.HOST
         val levels = "RULES: " + s.preset.label

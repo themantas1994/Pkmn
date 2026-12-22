@@ -831,7 +831,7 @@ class BattleScreen(
             Menu.NONE -> {
                 panel(r, 0, 160, Renderer.W, 64)
                 (panelPrompt() ?: text ?: waitingText())?.let { t ->
-                    val lines = r.assets.font8.wrap(t, 29)
+                    val lines = r.assets.font8.wrap(t, Renderer.W - 24)
                     var left = if (text == null || menu != Menu.NONE) t.length else textShown.toInt()
                     lines.take(3).forEachIndexed { i, line ->
                         val n = left.coerceIn(0, line.length)
@@ -971,7 +971,7 @@ class BattleScreen(
         r.text("${v.gender}:L${v.level}", 152, 106, Palette.LIGHT)
         statusTag(r, v.status, 208, 106)
         hpBar(r, 160, 118, 80, v.hp, v.maxHp)
-        r.text("${v.hp.toInt().toString().padStart(3)}/${v.maxHp.toString().padStart(3)}", 168, 126, Palette.LIGHT)
+        r.text("${v.hp.toInt().toString().padStart(3, '\u2007')}/${v.maxHp.toString().padStart(3, '\u2007')}", 168, 126, Palette.LIGHT)
         if (link == null) { // a link battle awards no experience
             r.text("EXP", 138, 139, Palette.LIGHT, small = true)
             r.rect(158, 141, 82, 4, Palette.TEXT)

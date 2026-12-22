@@ -7,6 +7,11 @@ an 8 px cell, pixel6 in a 6 px cell (always leaving >=1 px spacing).
 Glyphs wider than 5 px get a narrow override for pixel6 (NARROW below).
 
 Private-use code points: U+E000 = "PK" ligature, U+E001 = "MN" ligature.
+
+The in-game pixel8 sheet is the tall proportional face derived from these glyphs
+(tall_glyph): caps 8 px, x-height 6 px, two descender rows. The monospace 8x8
+masks (cell_mask, text_mask) remain for art baked by other scripts, and pixel6
+is still the monospace small font.
 """
 import os
 import sys
@@ -860,9 +865,10 @@ NARROW_SRC = r"""
 .....
 """
 
+FIGURE_SPACE = "\u2007"
 NAMES = {"space": " ", "PK": PK, "MN": MN}
 
-EXTRAS = "éÉ♂♀…’“”×▶▼★♪" + PK + MN + "◀▲●◆♥✓¥"
+EXTRAS = "éÉ♂♀…’“”×▶▼★♪" + PK + MN + "◀▲●◆♥✓¥" + FIGURE_SPACE
 CHARS = "".join(chr(c) for c in range(32, 127)) + EXTRAS
 
 
@@ -893,6 +899,7 @@ def _parse(src):
 
 
 GLYPHS = _parse(GLYPH_SRC)
+GLYPHS[FIGURE_SPACE] = np.zeros((7, 5), dtype=bool)
 NARROW = _parse(NARROW_SRC)
 for _c in CHARS:
     assert _c in GLYPHS, f"missing glyph {_c!r}"
@@ -981,19 +988,110 @@ def draw_text_rgba(img, s, x, y, colour, cell_w=8):
     return Image.fromarray(a, img.mode)
 
 
+# ------------------------------------------------------------ tall proportional
+TALL_H = 10
+DIGIT_ADVANCE = 6
+SPACE_ADVANCE = 4
+
+
+# x-height letters whose doubled rows would thicken a bar or kink a diagonal: drawn by hand (rows 2-7)
+_TALL_E = (".###.", "#...#", "#####", "#....", "#....", ".####")
+TALL_DRAWN = {
+    "e": _TALL_E,
+    "s": (".####", "#....", ".###.", "....#", "....#", "####."),
+    "z": ("#####", "...#.", "..#..", ".#...", "#....", "#####"),
+}
+
+
+def _repeat_score(rows, y):
+    """How safe row y is to double: a continuing stem is best, a crossbar worst."""
+    if any(0 <= n < len(rows) and np.array_equal(rows[y], rows[n]) for n in (y - 1, y + 1)):
+        return 2
+    return 1 if rows[y].sum() <= 2 else 0
+
+
+def tall_glyph(ch):
+    """The 7-row glyph stretched to TALL_H rows: two rows doubled above the baseline, descender stems lengthened."""
+    drawn = TALL_DRAWN.get("e" if ch == "é" else ch)
+    if drawn:
+        out = np.zeros((TALL_H, 5), dtype=bool)
+        out[2:8] = [[c == "#" for c in row] for row in drawn]
+        if ch == "é":
+            out[0, 3] = out[1, 2] = True
+        return out
+    g = glyph(ch)
+    body, below = g[:6], g[6]
+    ink = [y for y in range(6) if body[y].any()]
+    out = np.zeros((TALL_H, g.shape[1]), dtype=bool)
+    if ch == "×":  # one small cross, centred on the x-height, not spread apart like the other marks
+        out[3:7] = body[2:6]
+    elif len(ink) >= 4:  # letters and figures: double one row in each half of the ink
+        half = len(ink) // 2
+        upper = max(ink[:half], key=lambda y: (_repeat_score(body, y), y == ink[0] + 1))
+        lower = max(ink[half:], key=lambda y: (_repeat_score(body, y), y == ink[-1] - 1))
+        rows = []
+        for y in range(6):
+            rows.append(body[y])
+            if y in (upper, lower):
+                rows.append(body[y])
+        out[:8] = rows
+    else:  # small marks keep their thickness and move with the taller body
+        for y in ink:
+            out[(0, 1, 3, 4, 6, 7)[y]] = body[y]
+    if below.any():
+        out[8] = below
+        if np.array_equal(below, body[5]):
+            out[9] = below
+    return out
+
+
+def tall_mask(ch):
+    """(mask trimmed to its ink, advance in px) of one character of the in-game font."""
+    if ch == " ":
+        return np.zeros((TALL_H, 1), dtype=bool), SPACE_ADVANCE
+    if ch == FIGURE_SPACE:
+        return np.zeros((TALL_H, 1), dtype=bool), DIGIT_ADVANCE
+    g = tall_glyph(ch)
+    cols = np.flatnonzero(g.any(axis=0))
+    g = g[:, cols[0]:cols[-1] + 1]
+    if ch.isdigit():  # tabular figures, so numbers line up
+        g = np.pad(g, ((0, 0), ((DIGIT_ADVANCE - 1 - g.shape[1]) // 2, 0)))
+        return g, DIGIT_ADVANCE
+    return g, g.shape[1] + 1
+
+
+def tall_sheet(cell_w=8, ink=(24, 24, 24)):
+    cols = 16
+    rows = (len(CHARS) + cols - 1) // cols
+    rgba = np.zeros((rows * TALL_H, cols * cell_w, 4), dtype=np.uint8)
+    for i, ch in enumerate(CHARS):
+        cx, cy = (i % cols) * cell_w, (i // cols) * TALL_H
+        m, advance = tall_mask(ch)
+        assert m.shape[1] <= cell_w and advance <= cell_w, f"tall glyph {ch!r} wider than its cell"
+        sub = rgba[cy:cy + TALL_H, cx:cx + m.shape[1]]
+        sub[m] = (*ink, 255)
+    return Image.fromarray(rgba, "RGBA")
+
+
 def build():
     out = pixlib.ASSETS + "/fonts/"
-    for name, cw in (("pixel8", 8), ("pixel6", 6)):
-        pixlib.save_png(sheet(cw), out + f"{name}.png")
-        pixlib.save_png(sheet(cw, ink=(255, 255, 255)), out + f"{name}_white.png")
-        pixlib.save_json({
-            "cellW": cw, "cellH": 8, "columns": 16, "chars": CHARS,
-            "glyphHeight": 7, "baseline": 6, "lineHeight": 8,
+    for name, sheet_of in (("pixel8", lambda **k: tall_sheet(8, **k)), ("pixel6", lambda **k: sheet(6, **k))):
+        pixlib.save_png(sheet_of(), out + f"{name}.png")
+        pixlib.save_png(sheet_of(ink=(255, 255, 255)), out + f"{name}_white.png")
+        tall = name == "pixel8"
+        meta = {
+            "cellW": 8 if tall else 6, "cellH": TALL_H if tall else 8, "columns": 16, "chars": CHARS,
+            "glyphHeight": TALL_H if tall else 7, "baseline": 7 if tall else 6, "lineHeight": 12 if tall else 8,
             "ligatures": {"PK": PK, "MN": MN},
             "variants": {"dark": f"{name}.png", "white": f"{name}_white.png"},
-            "notes": "Monospace; advance = cellW. Rows 0-5 caps, row 6 descenders. "
-                     "White variant is meant to be tinted at draw time.",
-        }, out + f"{name}.json")
+            "notes": ("Proportional: advance = widths[i]. Rows 0-7 caps, rows 8-9 descenders; drawn 1 px above y."
+                      if tall else "Monospace; advance = cellW. Rows 0-5 caps, row 6 descenders.")
+                     + " White variant is meant to be tinted at draw time.",
+        }
+        if tall:
+            meta["widths"] = [tall_mask(ch)[1] for ch in CHARS]
+            meta["offsetY"] = -1
+        pixlib.save_json(meta, out + f"{name}.json")
 
 
 if __name__ == "__main__":
