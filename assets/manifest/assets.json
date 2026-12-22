@@ -15,7 +15,7 @@
       "id": "anim/battle",
       "path": "assets/anim/battle.json",
       "format": "json",
-      "sizeBytes": 3171,
+      "sizeBytes": 3246,
       "category": "other",
       "source": "Hand-written animation timing and move-effect style data",
       "license": "CC0-1.0",

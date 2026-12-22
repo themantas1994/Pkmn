@@ -50,6 +50,7 @@ class BattleScreen(
     private val trainer = trainerId?.let { ctx.content.trainers[it] }
     private val animData = BattleAnimData.load(game.contentSource)
     private val anim = AnimationPlayer()
+    private val camera = BattleCamera()
 
     /** What is currently displayed for each side (lags behind the engine state while events play). */
     private class SideView {
@@ -74,6 +75,8 @@ class BattleScreen(
         var whiten = 0f
         var blink = false
         var exp = 0f
+        /** Position in the idle cycle; whole numbers are the start of a cycle. */
+        var idle = 0f
     }
     private val views = arrayOf(SideView(), SideView())
 
@@ -121,7 +124,11 @@ class BattleScreen(
     private var ended = false
     private var finishing = false
 
-    private companion object { val SILENCE_NOTICE_MS = pkmn.engine.link.LinkTimeouts().silenceNoticeMs }
+    private companion object {
+        val SILENCE_NOTICE_MS = pkmn.engine.link.LinkTimeouts().silenceNoticeMs
+        /** How far the player's Pokémon stands below the scene edge, behind the message box. */
+        const val BACK_SINK = 16f
+    }
 
     private class BallSprite(var x: Float, var y: Float, var open: Boolean = false, var wobble: Float = 0f, var stars: Float = 0f, val itemId: String? = null)
 
@@ -142,9 +149,14 @@ class BattleScreen(
 
     private fun clipTime(name: String, default: Float) = animData.clip(name, default)
 
+    /** A camera move beside the timeline; its length comes from assets/anim/battle.json. */
+    private fun cam(name: String, default: Float, zoom: Float, x: Float, y: Float, inPart: Float = 0.3f, outPart: Float = 0.35f) =
+        camera.play(anim, name, clipTime(name, default), zoom, x, y, inPart, outPart)
+
     // ================================================================= intro
 
     private fun intro() {
+        doNow { cam("cam_intro", 0.9f, 1.2f, BattleCamera.CX, BattleCamera.CY, inPart = 0f, outPart = 1f) }
         if (trainer != null) {
             play(Clip("intro_slide", clipTime("intro_slide", 0.9f), onUpdate = { portrait = Ease.outQuad(it) }, onEnd = { portrait = 1f }))
             say("${trainerTitle()} wants to battle!")
@@ -215,6 +227,7 @@ class BattleScreen(
         // B fast-forwards running animations; the end states keep the screen consistent with the engine.
         if (anim.busy && input.justPressed(Button.B)) anim.skipAll()
         anim.update(dt)
+        for (v in views) v.idle += dt * IdleFx.rate(v.status, v.hp / maxOf(1, v.maxHp))
         tickText(dt, input)
         if (flashScreen > 0) flashScreen -= dt
         if (shake > 0) shake -= dt
@@ -277,6 +290,9 @@ class BattleScreen(
     // ================================================================= event presentation
 
     private fun sideCenter(side: Int) = if (side == foe) 196f to 50f else 64f to 112f
+
+    /** Where the camera looks for a side. The foe's point is below its middle, so zooming doesn't push its feet behind the player's HUD. */
+    private fun camFocus(side: Int) = if (side == foe) 196f to 80f else 64f to 112f
 
     private fun present(e: BattleEvent) {
         when (e) {
@@ -399,6 +415,7 @@ class BattleScreen(
         doNow {
             v.teamIndex = e.teamIndex; v.species = e.speciesId; v.name = bm.shownName; v.level = bm.illusion?.level ?: bm.level
             v.maxHp = e.maxHp; v.hp = e.hp.toFloat(); v.status = bm.mon.status?.id
+            v.idle = IdleFx.startPhase(e.speciesId)
             v.dynamax = false; v.tera = null; v.drop = 0f; v.alpha = 1f; v.whiten = 0f; v.offX = 0f; v.offY = 0f
             v.gender = when (bm.mon.gender) { pkmn.engine.mon.Gender.MALE -> "♂"; pkmn.engine.mon.Gender.FEMALE -> "♀"; else -> "" }
             if (e.side == local) v.exp = expFraction(bm)
@@ -436,6 +453,7 @@ class BattleScreen(
         val (ux, uy) = sideCenter(e.side)
         val (tx, ty) = sideCenter(e.targetSide)
         val dir = if (e.side == local) 1f else -1f
+        if (!self) doNow { camFocus(e.targetSide).let { (x, y) -> cam("cam_attack", 0.8f, 1.2f, x, y) } }
         if (e.category != "Status") {
             play(Clip("lunge", clipTime("lunge", 0.14f), onUpdate = { user.offX = dir * 8f * Ease.pulse(it) }, onEnd = { user.offX = 0f }))
         }
@@ -460,6 +478,7 @@ class BattleScreen(
             val crit = HitFx.critFollows(battle.events, flow.cursor)
             val strength = HitFx.flashStrength(kotlin.math.abs(e.delta).toFloat() / maxOf(1, e.maxHp), crit)
             val number = DamageNumber(e.side, -e.delta, crit)
+            doNow { camFocus(e.side).let { (x, y) -> cam("cam_hit", 0.4f, if (crit) 1.3f else 1.12f, x, y, inPart = 0.25f, outPart = 0.6f) } }
             if (crit) doNow { if (anim.cosmetic) { flashScreen = 0.2f; shake = 0.2f } }
             play(Clip("hit_blink", clipTime("hit_blink", 0.32f), onStart = { damageNumber = number }, onUpdate = { t ->
                 v.blink = (t * 6).toInt() % 2 == 0 && t < 1f
@@ -485,6 +504,7 @@ class BattleScreen(
         val v = views[foe]
         val (cx, cy) = sideCenter(foe)
         steps.add(Step.WaitText)
+        doNow { cam("cam_throw", 1.6f, 1.15f, cx, 90f) } // lower than an attack: the ball lands at the foe's feet, just above the HUD
         play(Clip("catch_throw", clipTime("catch_throw", 0.55f), essential = true, onStart = { game.audio.playSfx("ball_throw"); ball = BallSprite(40f, 130f, itemId = e.ball) }, onUpdate = { t ->
             ball?.let { it.x = 40f + (cx - 8 - 40f) * t; it.y = 130f + (cy + 4 - 130f) * t - 50f * Ease.pulse(t) }
         }))
@@ -729,31 +749,35 @@ class BattleScreen(
         val night = battle.isNight && BattleBackdrop.dimmedAtNight(id)
         val tint = if (night) BattleBackdrop.nightTint() else Color.WHITE
         r.rect(0, 0, Renderer.W, Renderer.H, Palette.WINDOW)
-        val bgTex = r.assets.region("gfx/battle/bg_$id.png")
-        if (bgTex != null) {
-            r.tint(tint) {
-                r.draw(bgTex, 0, 0)
-                r.assets.region("gfx/battle/platform_foe_$id.png")?.let { r.draw(it, 140 + sx.toInt(), 76) }
-                r.assets.region("gfx/battle/platform_player_$id.png")?.let { r.draw(it, sx.toInt(), 142) }
+        camera.draw(r) {
+            val bgTex = r.assets.region("gfx/battle/bg_$id.png")
+            if (bgTex != null) {
+                r.tint(tint) {
+                    r.draw(bgTex, 0, 0)
+                    r.assets.region("gfx/battle/platform_foe_$id.png")?.let { r.draw(it, 140 + sx.toInt(), 76) }
+                    r.assets.region("gfx/battle/platform_player_$id.png")?.let { r.draw(it, sx.toInt(), 142) }
+                }
+            } else {
+                val bg = Color.valueOf("e8f0d8")
+                if (night) bg.mul(tint)
+                r.rect(0, 0, Renderer.W, 160, bg)
+                val ground = bg.cpy().mul(0.85f, 0.85f, 0.82f, 1f)
+                ellipse(r, 196 + sx.toInt(), 86, 52, 9, ground)
+                ellipse(r, 64 + sx.toInt(), 152, 60, 9, ground)
             }
-        } else {
-            val bg = Color.valueOf("e8f0d8")
-            if (night) bg.mul(tint)
-            r.rect(0, 0, Renderer.W, 160, bg)
-            val ground = bg.cpy().mul(0.85f, 0.85f, 0.82f, 1f)
-            ellipse(r, 196 + sx.toInt(), 86, 52, 9, ground)
-            ellipse(r, 64 + sx.toInt(), 152, 60, 9, ground)
-        }
 
-        if (trainer != null && portrait > 0f) {
-            val p = r.assets.trainerPortrait(trainer.portrait ?: ctx.content.trainerClasses[trainer.trainerClass]?.portrait)
-            if (p != null) r.draw(p, Renderer.W - (Renderer.W - 160) * portrait, 16f)
+            if (trainer != null && portrait > 0f) {
+                val p = r.assets.trainerPortrait(trainer.portrait ?: ctx.content.trainerClasses[trainer.trainerClass]?.portrait)
+                if (p != null) r.draw(p, Renderer.W - (Renderer.W - 160) * portrait, 16f)
+            }
+            drawMon(r, foe, 148f + sx, 0f)
+            drawMon(r, local, 16f + sx, 64f + BACK_SINK)
+            fx?.draw(r)
+            ball?.let { drawBall(r, it) }
         }
-        drawMon(r, foe, 148f + sx, 0f)
-        drawMon(r, local, 16f + sx, 64f)
-        fx?.draw(r)
+        // The enlarged back sprite and a zoomed scene reach below the scene area; the message box sits on a clean strip.
+        r.rect(0, 160, Renderer.W, Renderer.H - 160, Palette.WINDOW)
         damageNumber?.let { drawDamageNumber(r, it) }
-        ball?.let { drawBall(r, it) }
         if (views[foe].hud) drawFoeHud(r)
         if (views[local].hud) drawPlayerHud(r)
         drawPartyBalls(r)
@@ -802,7 +826,7 @@ class BattleScreen(
 
     private fun drawDamageNumber(r: Renderer, n: DamageNumber) {
         if (!anim.cosmetic) return
-        val (cx, cy) = sideCenter(n.side)
+        val (cx, cy) = sideCenter(n.side).let { (x, y) -> camera.toScreen(x, y) } // drawn unzoomed, so the pixel font stays sharp
         val label = if (n.crit) "-${n.amount}!" else "-${n.amount}"
         val rise = Ease.outQuad(n.t.coerceIn(0f, 1f)) * 8f
         r.text(label, cx.toInt() - r.textWidth(label) / 2, (cy - 24f - rise).toInt().coerceAtLeast(14), if (n.crit) Color(0.95f, 0.5f, 0f, 1f) else Palette.TEXT)
@@ -819,12 +843,17 @@ class BattleScreen(
         val v = views[side]
         if (!v.visible || v.species == null || v.blink || v.scale <= 0f) return
         val tex = r.assets.pokemon(v.species!!, when { side == local && shinyOf(side) -> "back-shiny"; side == local -> "back"; shinyOf(side) -> "front-shiny"; else -> "front" })
-        val scale = (if (v.dynamax) 1.35f else 1f) * v.scale
-        val w = tex.regionWidth * scale; val h = tex.regionHeight * scale
+        // The player's Pokémon is in the foreground: 2x for canvases up to 64 px, else 1.5x, never taller than the scene.
+        val near = if (side != local) 1f else if (tex.regionHeight <= 64) 2f else 1.5f
+        var size = near * (if (v.dynamax) 1.35f else 1f)
+        if (side == local) size = minOf(size, BattleCamera.H / tex.regionHeight)
+        val scale = size * v.scale
+        val idle = if (anim.cosmetic && v.drop == 0f) IdleFx.profile(dex.speciesOrNull(v.species!!)) else null
+        val w = tex.regionWidth * scale; val h = tex.regionHeight * scale * (idle?.let { IdleFx.stretch(it, v.idle) } ?: 1f)
         val dropped = v.drop * h
         // Anchored at the bottom centre of the sprite box (y + 96).
-        val left = x + v.offX + (tex.regionWidth - w) / 2
-        val top = y + 96 - h + dropped + v.offY
+        val left = x + v.offX + (96 - w) / 2
+        val top = y + 96 - h + dropped + v.offY + (idle?.let { IdleFx.lift(it, v.idle) } ?: 0)
         val visibleH = h - dropped
         if (visibleH <= 0f) return
         val region = if (v.drop > 0f) TextureRegion(tex, 0, 0, tex.regionWidth, (tex.regionHeight * (1f - v.drop)).toInt().coerceAtLeast(1)) else tex
@@ -835,7 +864,7 @@ class BattleScreen(
             else -> Color.WHITE
         }.let { if (statusFx) it.cpy().mul(StatusFx.tint(v.status, game.timeMs)) else it }
             .let { if (v.alpha < 1f) it.cpy().apply { a = v.alpha.coerceIn(0f, 1f) } else it }
-        r.tint(tint) { r.draw(region, left, top, w, visibleH) }
+        r.tint(tint) { drawSprite(r, region, left, top, w, visibleH, idle, v.idle) }
         if (statusFx && v.alpha >= 1f && v.drop == 0f) {
             val sparks = StatusFx.sparks(v.status, game.timeMs)
             for (p in sparks) r.rect((left + p.x * w).toInt(), (top + p.y * h).toInt(), p.size, p.size, p.color)
@@ -844,8 +873,18 @@ class BattleScreen(
         if (v.whiten > 0.01f) {
             // Additive pass brightens the sprite toward white (send-out, recall, transformations).
             r.batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE)
-            r.tint(Color(1f, 1f, 1f, v.whiten.coerceIn(0f, 1f))) { r.draw(region, left, top, w, visibleH) }
+            r.tint(Color(1f, 1f, 1f, v.whiten.coerceIn(0f, 1f))) { drawSprite(r, region, left, top, w, visibleH, idle, v.idle) }
             r.batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+        }
+    }
+
+    /** Draws a battler; the sway profile shifts it in bands of four source rows. */
+    private fun drawSprite(r: Renderer, tex: TextureRegion, x: Float, y: Float, w: Float, h: Float, idle: IdleFx.Profile?, phase: Float) {
+        if (idle != IdleFx.Profile.SWAY) { r.draw(tex, x, y, w, h); return }
+        val rows = tex.regionHeight
+        for (row in 0 until rows step 4) {
+            val n = minOf(4, rows - row)
+            r.draw(TextureRegion(tex, 0, row, tex.regionWidth, n), x + IdleFx.shift(idle, phase, 1f - row.toFloat() / rows), y + h * row / rows, w, h * n / rows)
         }
     }
 
