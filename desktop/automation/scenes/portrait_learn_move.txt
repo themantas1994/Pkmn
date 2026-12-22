@@ -1,0 +1,34 @@
+#! args: --portrait
+# Learning a fifth move on an upright phone: YES/NO on the panel, the move list on the D-pad; first replace the third move, then decline.
+wait 240
+clock 2026-10-15T12:00
+option textSpeed 3
+option animSpeed 2
+option battleAnimations true
+party mewtwo:7:aurasphere/recover/swift/safeguard
+badges 8
+wild blissey 3
+waitstate menu=ACTION 3000
+touch FIGHT
+wait 8
+touch AURA SPHERE
+mashuntil YesNo 3000
+wait 8
+shot portrait_learn_prompt
+touch YES
+waittop Menu 120
+wait 8
+shot portrait_learn_list
+press DOWN
+wait 8
+press DOWN
+wait 8
+press A
+mashuntil OverworldScreen 3000
+wait 60
+wild caterpie 3
+waitstate menu=ACTION 3000
+touch FIGHT
+wait 8
+shot portrait_learn_result
+quit

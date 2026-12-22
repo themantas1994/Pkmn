@@ -93,6 +93,8 @@ object Palette {
     val TEXT = Color.valueOf("181010")
     val WINDOW = Color.valueOf("f8f8f0")
     val SHADE = Color.valueOf("a8a8a0")
+    /** Text on the dark battle panels. */
+    val LIGHT = WINDOW
     val HP_GREEN = Color.valueOf("38b848")
     val HP_YELLOW = Color.valueOf("f8c020")
     val HP_RED = Color.valueOf("e83820")
@@ -112,6 +114,8 @@ object Palette {
         "Rock" to "b8a038", "Ghost" to "705898", "Dragon" to "7038f8", "Dark" to "705848", "Steel" to "b8b8d0", "Fairy" to "ee99ac",
         "Stellar" to "40b5a5", "???" to "68a090",
     ).mapValues { Color.valueOf(it.value) }
+
+    fun hpColor(fraction: Float): Color = when { fraction > 0.5f -> HP_GREEN; fraction > 0.2f -> HP_YELLOW; else -> HP_RED }
 
     fun type(t: String): Color = TYPE[t] ?: GREY
 }

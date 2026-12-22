@@ -1,0 +1,28 @@
+#! args: --portrait
+# Touch panel under the battle on an upright phone; every step is a tap on the panel.
+wait 240
+clock 2026-10-15T12:00
+option textSpeed 3
+option animSpeed 0
+option battleAnimations true
+party pikachu:15:thunderbolt/flamethrower/surf/earthquake
+wild snorlax 30
+waitstate menu=ACTION 3000
+shot portrait_battle_actions
+touch FIGHT
+wait 8
+shot portrait_battle_moves
+touch BACK
+waitstate menu=ACTION 60
+touch PACK
+waittop BagScreen 60
+wait 8
+shot portrait_battle_bag
+press B
+waitstate menu=ACTION 60
+touch FIGHT
+wait 8
+touch SURF
+waitstate anim=move:surf 600
+shot portrait_battle_message
+quit

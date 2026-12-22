@@ -15,6 +15,8 @@ import pkmn.game.gfx.Palette
 import pkmn.game.gfx.Renderer
 import pkmn.game.input.Button
 import pkmn.game.input.InputState
+import pkmn.game.input.PanelHost
+import pkmn.game.input.PanelView
 import pkmn.game.screens.BagScreen
 import pkmn.game.screens.MoveLearnFlow
 import pkmn.game.screens.PartyScreen
@@ -37,7 +39,7 @@ class BattleScreen(
     /** Set for a link battle: [battle] is the session's shared battle and the opponent is the other device. */
     private val link: LockstepBattle? = null,
     private val onEnd: (BattleOutcome) -> Unit,
-) : Screen(game), LinkAware {
+) : Screen(game), LinkAware, PanelHost {
     override val blocksAutosave get() = true
     private val dex = ctx.dex
     private val ai = BattleAI()
@@ -128,6 +130,7 @@ class BattleScreen(
         val SILENCE_NOTICE_MS = pkmn.engine.link.LinkTimeouts().silenceNoticeMs
         /** How far the player's Pokémon stands below the scene edge, behind the message box. */
         const val BACK_SINK = 16f
+        val PANEL = Color(1f, 1f, 1f, 0.88f)
     }
 
     private class BallSprite(var x: Float, var y: Float, var open: Boolean = false, var wobble: Float = 0f, var stars: Float = 0f, val itemId: String? = null)
@@ -695,6 +698,39 @@ class BattleScreen(
         if (err != null) { flow.resume(); say(err) }
     }
 
+    // ================================================================= touch panel
+
+    /** Mirrors [menu]; taps go through the same cursors and buttons as the keyboard, so the update functions above decide everything. */
+    override fun touchPanel(): PanelView = when (menu) {
+        Menu.ACTION -> BattlePanel.actions(BattleMenus.actions(availableGimmicks().isNotEmpty(), link != null), cursor)
+        Menu.GIMMICKS -> BattlePanel.gimmicks(availableGimmicks().map { gimmickLabel(it) }, gimmickCursor)
+        Menu.MOVES -> {
+            val usable = (battle.request(me) as? Request.Move)?.usableMoves
+            val moves = me.active?.let { active -> active.moveSlots.mapIndexed { i, s ->
+                val m = dex.move(s.id)
+                BattlePanel.Move(moveName(active, m).uppercase(), m.type, "${s.pp}/${s.maxPp(dex)}", usable?.getOrNull(i) ?: true)
+            } } ?: emptyList()
+            val gimmick = availableGimmicks().firstOrNull()?.let { first -> gimmickArmed?.let { "◆" + gimmickLabel(it) } ?: gimmickLabel(first) }
+            BattlePanel.moves(moves, moveCursor, gimmick)
+        }
+        Menu.NONE -> if (flow.phase == BattleFlow.Phase.WAITING_REMOTE) PanelView(emptyList(), hint = "PLEASE WAIT") else BattlePanel.message(skip = true)
+    }
+
+    override fun panelSelect(index: Int) { when (menu) {
+        Menu.ACTION -> cursor = index
+        Menu.GIMMICKS -> gimmickCursor = index
+        Menu.MOVES -> moveCursor = index
+        Menu.NONE -> {}
+    } }
+
+    /** What the message box says while the menus are on the touch panel. */
+    private fun panelPrompt(): String? = when (menu) {
+        Menu.NONE -> null
+        Menu.ACTION -> "What will ${me.active?.name ?: ""} do?"
+        Menu.GIMMICKS -> "Which power?"
+        Menu.MOVES -> "Which move?"
+    }
+
     // ================================================================= ending
 
     private fun beginEnd() {
@@ -748,19 +784,26 @@ class BattleScreen(
         // Outdoor battles at night use the night palette swap (the overworld clock decided isNight when the battle began).
         val night = battle.isNight && BattleBackdrop.dimmedAtNight(id)
         val tint = if (night) BattleBackdrop.nightTint() else Color.WHITE
-        r.rect(0, 0, Renderer.W, Renderer.H, Palette.WINDOW)
+        val bgTex = r.assets.region("gfx/battle/bg_$id.png")
+        if (bgTex != null) r.tint(tint) {
+            // One row past the horizon, so rounding can't open a gap between the distance and the ground drawn over it.
+            val (left, top, w, h) = camera.distance(BattleBackdrop.HORIZON.toFloat())
+            r.draw(TextureRegion(bgTex, 0, 0, bgTex.regionWidth, BattleBackdrop.HORIZON + 1), left, top, w, h * (BattleBackdrop.HORIZON + 1) / BattleBackdrop.HORIZON)
+        }
         camera.draw(r) {
-            val bgTex = r.assets.region("gfx/battle/bg_$id.png")
             if (bgTex != null) {
                 r.tint(tint) {
-                    r.draw(bgTex, 0, 0)
+                    val rows = bgTex.regionHeight - BattleBackdrop.HORIZON
+                    r.draw(TextureRegion(bgTex, 0, BattleBackdrop.HORIZON, bgTex.regionWidth, rows), 0, BattleBackdrop.HORIZON)
+                    // The ground goes on under the translucent message box: its lower part again, mirrored so the seam doesn't show.
+                    r.draw(TextureRegion(bgTex, 0, bgTex.regionHeight, bgTex.regionWidth, -(Renderer.H - bgTex.regionHeight)), 0f, 160f, 256f, 64f)
                     r.assets.region("gfx/battle/platform_foe_$id.png")?.let { r.draw(it, 140 + sx.toInt(), 76) }
                     r.assets.region("gfx/battle/platform_player_$id.png")?.let { r.draw(it, sx.toInt(), 142) }
                 }
             } else {
                 val bg = Color.valueOf("e8f0d8")
                 if (night) bg.mul(tint)
-                r.rect(0, 0, Renderer.W, 160, bg)
+                r.rect(0, 0, Renderer.W, Renderer.H, bg)
                 val ground = bg.cpy().mul(0.85f, 0.85f, 0.82f, 1f)
                 ellipse(r, 196 + sx.toInt(), 86, 52, 9, ground)
                 ellipse(r, 64 + sx.toInt(), 152, 60, 9, ground)
@@ -775,8 +818,6 @@ class BattleScreen(
             fx?.draw(r)
             ball?.let { drawBall(r, it) }
         }
-        // The enlarged back sprite and a zoomed scene reach below the scene area; the message box sits on a clean strip.
-        r.rect(0, 160, Renderer.W, Renderer.H - 160, Palette.WINDOW)
         damageNumber?.let { drawDamageNumber(r, it) }
         if (views[foe].hud) drawFoeHud(r)
         if (views[local].hud) drawPlayerHud(r)
@@ -784,18 +825,20 @@ class BattleScreen(
         if (flashScreen > 0 && ((game.timeMs / 60) % 2 == 0L)) r.rect(0, 0, Renderer.W, 160, Color(1f, 1f, 1f, 0.7f))
 
         drawLinkSilence(r)
-        r.frame(0, 160, Renderer.W, 64, alt = true)
-        when (menu) {
+        when (if (game.panelShown) Menu.NONE else menu) {
             Menu.ACTION -> drawActionMenu(r)
             Menu.GIMMICKS -> drawGimmickMenu(r)
             Menu.MOVES -> drawMoveMenu(r)
-            Menu.NONE -> (text ?: waitingText())?.let { t ->
-                val lines = r.assets.font8.wrap(t, 29)
-                var left = if (text == null) t.length else textShown.toInt()
-                lines.take(3).forEachIndexed { i, line ->
-                    val n = left.coerceIn(0, line.length)
-                    r.text(line.substring(0, n), 12, 172 + i * 14)
-                    left -= line.length
+            Menu.NONE -> {
+                panel(r, 0, 160, Renderer.W, 64)
+                (panelPrompt() ?: text ?: waitingText())?.let { t ->
+                    val lines = r.assets.font8.wrap(t, 29)
+                    var left = if (text == null || menu != Menu.NONE) t.length else textShown.toInt()
+                    lines.take(3).forEachIndexed { i, line ->
+                        val n = left.coerceIn(0, line.length)
+                        r.text(line.substring(0, n), 12, 172 + i * 14, Palette.LIGHT)
+                        left -= line.length
+                    }
                 }
             }
         }
@@ -814,14 +857,14 @@ class BattleScreen(
         if (!l.isOver && l.reconnecting) {
             // The grace period: the battle is paused at this point and goes on when the same friend is back.
             r.frame(104, 4, 148, 28, alt = true)
-            r.text("Link lost. Reconnecting", 112, 8, small = true)
-            r.text("${(l.remoteName ?: "your friend").take(12)}... ${(l.reconnectLeftMs() + 999) / 1000}s", 112, 18, small = true)
+            r.text("Link lost. Reconnecting", 112, 8, Palette.LIGHT, small = true)
+            r.text("${(l.remoteName ?: "your friend").take(12)}... ${(l.reconnectLeftMs() + 999) / 1000}s", 112, 18, Palette.LIGHT, small = true)
             return
         }
         if (l.isOver || l.silentForMs() < SILENCE_NOTICE_MS) return
         r.frame(104, 4, 148, 28, alt = true)
-        r.text("Waiting for", 112, 8, small = true)
-        r.text("${(l.remoteName ?: "your friend").take(18)}...", 112, 18, small = true)
+        r.text("Waiting for", 112, 8, Palette.LIGHT, small = true)
+        r.text("${(l.remoteName ?: "your friend").take(18)}...", 112, 18, Palette.LIGHT, small = true)
     }
 
     private fun drawDamageNumber(r: Renderer, n: DamageNumber) {
@@ -894,33 +937,26 @@ class BattleScreen(
     }
 
     private fun hpBar(r: Renderer, x: Int, y: Int, w: Int, hp: Float, max: Int) {
-        r.text("HP", x - 16, y - 2, small = true)
+        r.text("HP", x - 16, y - 2, Palette.LIGHT, small = true)
         r.rect(x - 1, y - 1, w + 2, 5, Palette.TEXT)
         r.rect(x, y, w, 3, Palette.SHADE)
         val f = (hp / maxOf(1, max)).coerceIn(0f, 1f)
-        val c = when { f > 0.5f -> Palette.HP_GREEN; f > 0.2f -> Palette.HP_YELLOW; else -> Palette.HP_RED }
-        r.rect(x.toFloat(), y.toFloat(), w * f, 3f, c)
+        r.rect(x.toFloat(), y.toFloat(), w * f, 3f, Palette.hpColor(f))
     }
 
-    /** HUD box (GBA spec section 5): light fill, dark outline, 1 px shade along the lower and right edges. */
-    private fun hudPanel(r: Renderer, x: Int, y: Int, w: Int, h: Int) {
-        r.rect(x, y, w, h, Palette.WHITE)
-        r.rect(x + 1, y + h - 3, w - 2, 2, Palette.SHADE)
-        r.rect(x + w - 3, y + 1, 2, h - 2, Palette.SHADE)
-        r.outline(x, y, w, h, Palette.TEXT)
-    }
+    /** Dark translucent battle panel (DS spec, "HUD and message box"). */
+    private fun panel(r: Renderer, x: Int, y: Int, w: Int, h: Int) = r.tint(PANEL) { r.frame(x, y, w, h, alt = true) }
 
     private fun statusTag(r: Renderer, s: String?, x: Int, y: Int) {
-        if (s == null) return
-        val label = when (s) { "brn" -> "BRN"; "par" -> "PAR"; "psn", "tox" -> "PSN"; "slp" -> "SLP"; "frz" -> "FRZ"; else -> s.uppercase() }
-        r.text(label, x, y, Palette.RED, small = true)
+        val cell = when (s) { "brn" -> 0; "par" -> 1; "psn", "tox" -> 2; "slp" -> 3; "frz" -> 4; else -> return }
+        r.assets.ui("status_icons")?.let { r.draw(TextureRegion(it, cell * 24, 0, 24, 8), x, y) }
     }
 
     private fun drawFoeHud(r: Renderer) {
         val v = views[foe]
-        hudPanel(r, 4, 4, 120, 36)
-        r.text(v.name.take(12), 8, 8)
-        r.text("${v.gender}:L${v.level}", 24, 18)
+        panel(r, 4, 4, 120, 36)
+        r.text(v.name.take(12), 10, 8, Palette.LIGHT)
+        r.text("${v.gender}:L${v.level}", 24, 18, Palette.LIGHT)
         statusTag(r, v.status, 80, 18)
         hpBar(r, 32, 30, 80, v.hp, v.maxHp)
         if (foeSide.isWild && v.species != null) {
@@ -931,14 +967,14 @@ class BattleScreen(
 
     private fun drawPlayerHud(r: Renderer) {
         val v = views[local]
-        hudPanel(r, 132, 92, 121, 56)
-        r.text(v.name.take(12), 136, 96)
-        r.text("${v.gender}:L${v.level}", 152, 106)
+        panel(r, 132, 92, 121, 56)
+        r.text(v.name.take(12), 138, 96, Palette.LIGHT)
+        r.text("${v.gender}:L${v.level}", 152, 106, Palette.LIGHT)
         statusTag(r, v.status, 208, 106)
         hpBar(r, 160, 118, 80, v.hp, v.maxHp)
-        r.text("${v.hp.toInt().toString().padStart(3)}/${v.maxHp.toString().padStart(3)}", 168, 126)
+        r.text("${v.hp.toInt().toString().padStart(3)}/${v.maxHp.toString().padStart(3)}", 168, 126, Palette.LIGHT)
         if (link == null) { // a link battle awards no experience
-            r.text("EXP", 136, 140, small = true)
+            r.text("EXP", 138, 139, Palette.LIGHT, small = true)
             r.rect(158, 141, 82, 4, Palette.TEXT)
             r.rect(159f, 142f, 80 * v.exp.coerceIn(0f, 1f), 2f, Palette.EXP_BLUE)
         }
@@ -999,57 +1035,64 @@ class BattleScreen(
     private fun drawActionMenu(r: Renderer) {
         val p = me.active
         val name = p?.name ?: ""
-        if (r.textWidth("$name do?") <= 96) { r.text("What will", 12, 176); r.text("$name do?", 12, 192) }
-        else { r.text("What will", 12, 170); r.text(name, 12, 184); r.text("do?", 12, 198) }
-        r.frame(112, 160, 144, 64)
+        panel(r, 0, 160, 112, 64)
+        if (r.textWidth("$name do?") <= 96) { r.text("What will", 12, 176, Palette.LIGHT); r.text("$name do?", 12, 192, Palette.LIGHT) }
+        else { r.text("What will", 12, 170, Palette.LIGHT); r.text(name, 12, 184, Palette.LIGHT); r.text("do?", 12, 198, Palette.LIGHT) }
+        panel(r, 112, 160, 144, 64)
         val labels = BattleMenus.actions(availableGimmicks().isNotEmpty(), link != null)
         // Three rows when GIMMICK is present, so the 144x64 frame keeps its two-column layout.
         val rowH = if (labels.size > 4) 14 else 18; val y0 = if (labels.size > 4) 172 else 178
         labels.forEachIndexed { i, s ->
             val x = (if (labels.size > 4) 128 else 136) + (i % 2) * 64; val y = y0 + (i / 2) * rowH
-            r.text(s, x, y)
-            if (i == cursor) r.cursor(x - 10, y)
+            r.text(s, x, y, Palette.LIGHT)
+            if (i == cursor) cursor(r, x - 10, y)
         }
     }
 
     private fun drawGimmickMenu(r: Renderer) {
-        r.frame(0, 160, 160, 64)
+        panel(r, 0, 160, 160, 64)
         availableGimmicks().forEachIndexed { i, g ->
-            r.text(gimmickLabel(g), 18, 168 + i * 13)
-            if (i == gimmickCursor) r.cursor(8, 168 + i * 13)
+            r.text(gimmickLabel(g), 18, 168 + i * 13, Palette.LIGHT)
+            if (i == gimmickCursor) cursor(r, 8, 168 + i * 13)
         }
+    }
+
+    /** The move's name as it would be used now: its Z-Move or Max Move while that gimmick is armed. */
+    private fun moveName(active: BattleMon, base: pkmn.engine.data.MoveData): String = when (gimmickArmed) {
+        Gimmick.ZMOVE -> Gimmicks.zMoveFor(battle, active, base)?.name ?: base.name
+        Gimmick.DYNAMAX -> Gimmicks.maxMoveFor(battle, active, base).name
+        else -> base.name
     }
 
     private fun drawMoveMenu(r: Renderer) {
         val active = me.active ?: return
         val slots = active.moveSlots
-        r.frame(0, 160, 160, 64)
+        panel(r, 0, 160, 160, 64)
         slots.forEachIndexed { i, s ->
             val base = dex.move(s.id)
-            val name = when (gimmickArmed) {
-                Gimmick.ZMOVE -> Gimmicks.zMoveFor(battle, active, base)?.name ?: base.name
-                Gimmick.DYNAMAX -> Gimmicks.maxMoveFor(battle, active, base).name
-                else -> base.name
-            }
-            r.text(name.uppercase().take(16), 18, 168 + i * 13, if (gimmickArmed == Gimmick.ZMOVE && Gimmicks.zMoveFor(battle, active, base) == null) Palette.SHADE else Palette.TEXT, small = name.length > 14)
-            if (i == moveCursor) r.cursor(8, 168 + i * 13)
+            val name = moveName(active, base)
+            r.text(name.uppercase().take(16), 18, 168 + i * 13, if (gimmickArmed == Gimmick.ZMOVE && Gimmicks.zMoveFor(battle, active, base) == null) Palette.GREY else Palette.LIGHT, small = name.length > 14)
+            if (i == moveCursor) cursor(r, 8, 168 + i * 13)
         }
         val s = slots.getOrNull(moveCursor) ?: return
         val m = dex.move(s.id)
-        r.frame(160, 112, 96, 48)
-        r.text("TYPE/", 168, 120)
-        r.text(m.type.uppercase(), 176, 132, Palette.type(m.type).cpy().mul(0.7f, 0.7f, 0.7f, 1f))
-        r.text("${s.pp}/${s.maxPp(dex)}", 200, 144)
-        r.frame(160, 160, 96, 64)
-        r.text(when (m.category) { "Physical" -> "PHYSICAL"; "Special" -> "SPECIAL"; else -> "STATUS" }, 168, 168, small = true)
-        r.text(if (m.basePower > 0) "POW ${m.basePower}" else "POW ---", 168, 180, small = true)
-        r.text(if (m.accuracy > 0) "ACC ${m.accuracy}" else "ACC ---", 168, 190, small = true)
+        panel(r, 160, 160, 96, 64)
+        r.text(m.type.uppercase(), 168, 165, Palette.type(m.type).cpy().lerp(Color.WHITE, 0.4f))
+        listOf(
+            "PP  ${s.pp}/${s.maxPp(dex)}",
+            when (m.category) { "Physical" -> "PHYSICAL"; "Special" -> "SPECIAL"; else -> "STATUS" },
+            if (m.basePower > 0) "POW ${m.basePower}" else "POW ---",
+            if (m.accuracy > 0) "ACC ${m.accuracy}" else "ACC ---",
+        ).forEachIndexed { i, line -> r.text(line, 168, 175 + i * 9, Palette.LIGHT, small = true) }
         val g = availableGimmicks()
         if (g.isNotEmpty()) {
             val label = gimmickArmed?.let { "◆" + gimmickLabel(it) } ?: "SEL:" + gimmickLabel(g.first())
-            r.text(label, 166, 206, if (gimmickArmed != null) Palette.RED else Palette.BLUE, small = true)
+            r.text(label, 164, 211, if (gimmickArmed != null) Palette.HP_YELLOW else Palette.type("Ice"), small = true)
         }
     }
+
+    /** The shared cursor picture is dark ink, so the dark panels use the font's arrow. */
+    private fun cursor(r: Renderer, x: Int, y: Int) { r.text("▶", x, y, Palette.LIGHT) }
 
     private fun gimmickLabel(g: Gimmick) = when (g) {
         Gimmick.MEGA -> "MEGA EVOLVE"; Gimmick.ZMOVE -> "Z-MOVE"; Gimmick.DYNAMAX -> "DYNAMAX"; Gimmick.TERA -> "TERASTAL"; Gimmick.ULTRA_BURST -> "ULTRA BURST"

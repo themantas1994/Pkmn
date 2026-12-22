@@ -24,6 +24,8 @@ All values are logical pixels. Names in code stay `Palette.*`; new constants go 
 so every screen reads one source.
 
 ### 2.1 Menu frame
+* **Battle screen (DS look, 2026-12-22):** the HUD, message box and all battle menus use the dark translucent `frame_alt` panel with
+  `Palette.LIGHT` text. This replaces the battle parts of 2.1, 2.2 and 3.1 below; every other screen still follows them.
 * Every menu, list panel, description box and dialogue box uses `ui/frame.png` (blue double line) via `Renderer.frame(...)`.
 * `frame_alt` (grey) is only for the battle message box (`Menu.NONE` text in `drawBattle`). The battle bottom area must not
   draw a grey `frame_alt` panel behind menus. Menus replace it: `Menu.ACTION`, `Menu.GIMMICKS` and `Menu.MOVES` draw
@@ -32,6 +34,9 @@ so every screen reads one source.
 * Inner padding: 8 px from the frame's outer edge to the first text column for left-aligned lists, 6 px top.
 * Full-screen list screens (Bag, Party, Dex list) get one frame around the list area and one around the description/prompt
   area. No unframed `WINDOW` fill is visible except as background behind frames.
+
+* **Touch panel (upright phones, battles only):** `BattlePanel` replaces the D-pad and buttons while the battle, or a prompt lying directly on it,
+  owns the input. Buttons come from `BattleMenus` and press the same inputs as the keyboard. Bag, party and the forget-a-move list keep the D-pad.
 
 ### 2.2 Font
 * `pixel8` (dark ink `TEXT`) is the default for all names, labels and menu items.

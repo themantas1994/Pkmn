@@ -1,6 +1,7 @@
 package pkmn.game
 
 import pkmn.game.gfx.Renderer
+import pkmn.game.input.PanelView
 import kotlin.math.ceil
 
 /** Where the 256x224 game image lands on screen. [prescale] > 0 means FILL: nearest-neighbour by that factor, then bilinear to [w] x [h]. */
@@ -8,6 +9,13 @@ class DisplayLayout(val x: Float, val y: Float, val w: Float, val h: Float, val 
     companion object {
         const val AUTO_FILL_BELOW = 0.85f
         const val TOUCH_HEIGHT_SHARE = 0.58f
+
+        /**
+         * Whole-number scale of the 256x192 touch panel in the area below the game view ([below] pixels high), or 0 when there is no
+         * panel: landscape, no touch controls, or too little room.
+         */
+        fun panelScale(width: Int, height: Int, showTouch: Boolean, below: Float): Int =
+            if (!showTouch || height <= width) 0 else minOf(width / PanelView.W, (below / PanelView.H).toInt())
 
         fun compute(width: Int, height: Int, showTouch: Boolean, mode: String, mobile: Boolean): DisplayLayout {
             val portrait = height > width

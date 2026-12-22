@@ -7,6 +7,9 @@ object BattleBackdrop {
     /** The eleven generated backdrops (art/battle.py ENVS). */
     val IDS = listOf("grass", "tall_grass", "forest", "cave", "water", "snow", "sand", "indoor", "building", "gym", "league")
 
+    /** Every backdrop has its horizon (or wall foot) on this row (art/battle.py HORIZON): above it is distance, below it ground. */
+    const val HORIZON = 72
+
     /** Environments that are never dimmed at night. */
     private val INDOOR = setOf("cave", "indoor", "building", "gym", "league")
 

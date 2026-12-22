@@ -1,6 +1,7 @@
 package pkmn.game.battle
 
 import pkmn.game.anim.AnimationPlayer
+import kotlin.math.abs
 import kotlin.test.*
 
 class BattleCameraTest {
@@ -12,6 +13,25 @@ class BattleCameraTest {
         assertEquals(196f to 50f, c.toScreen(196f, 50f))
         c.play(a, "cam", 1f, 1.3f, 130f, 80f); a.update(0.5f)
         assertEquals(BattleCamera.CX to BattleCamera.CY, c.toScreen(130f, 80f))
+    }
+
+    @Test
+    fun `the distance fills the screen above the horizon and moves less than the ground`() {
+        val horizon = BattleBackdrop.HORIZON.toFloat()
+        assertContentEquals(floatArrayOf(0f, 0f, BattleCamera.W, horizon), BattleCamera().distance(horizon))
+        for (tx in listOf(-99f, 64f, 196f, 999f)) for (ty in listOf(-99f, 50f, 80f, 90f, 112f, 999f)) {
+            val c = BattleCamera(); val a = AnimationPlayer()
+            c.play(a, "cam", 1f, 1.3f, tx, ty)
+            repeat(70) {
+                a.update(1 / 60f)
+                val (left, top, w, h) = c.distance(horizon)
+                val foot = c.toScreen(0f, horizon).second
+                assertEquals(foot, top + h, 0.01f)
+                assertTrue(left <= 0.01f && left + w >= BattleCamera.W - 0.01f && top <= 0.01f, "$tx,$ty zoom ${c.zoom}: $left $top $w $h")
+                val ground = c.toScreen(BattleCamera.CX, 0f).first - BattleCamera.CX
+                assertTrue(abs(left + w / 2 - BattleCamera.CX) <= abs(ground) + 0.01f)
+            }
+        }
     }
 
     private fun assertInside(c: BattleCamera) {
