@@ -8,14 +8,35 @@ plugins {
 val gdxVersion: String by project
 val natives: Configuration by configurations.creating
 
-// Personal builds only: -Ppkmn.bundleLocalAssets=true copies assets-local/sprites and cries into the DEBUG APK as assets/imported/.
-// Such an APK contains non-redistributable files and must never be published (docs/ASSET_IMPORT.md).
-// The one-command pipeline (:android:assemblePersonalDebugWithSprites) switches it on by itself, only for that run.
-// Release variants never get the local assets: they are wired to the debug variant only, a release task combined with the
-// property fails fast, and every release artifact is scanned afterwards (verifyReleaseArtifacts).
+// local-assets:begin (plain Gradle only: LocalAssetsGradleTest runs this block in a throwaway project with a fixture assets-local/)
+// Local sprites and cries (assets-local/, filled by :tools:importSprites/importCries) go into DEBUG APKs as assets/imported/,
+// by default whenever they exist; -Ppkmn.bundleLocalAssets=false leaves them out (CI passes it). Such an APK contains
+// non-redistributable files and must never be published (docs/ASSET_IMPORT.md). Release variants never get them: they are
+// wired to the debug variant only, a release build that asks for them fails, and every release artifact is scanned.
 val personalSpritesRequested = gradle.startParameter.taskNames.any { it.contains("PersonalDebugWithSprites") }
-val bundleLocalAssets = personalSpritesRequested || (findProperty("pkmn.bundleLocalAssets") as String?)?.toBoolean() == true
+val bundleLocalAssetsFlag = (findProperty("pkmn.bundleLocalAssets") as String?)?.toBoolean()
+val localAssetsRequested = personalSpritesRequested || bundleLocalAssetsFlag == true // asked for by name: release refuses it
+val localAssetsPresent = rootProject.file("assets-local/sprites/pokemon").walk().any { it.isFile } ||
+    rootProject.file("assets-local/audio/cries").walk().any { it.extension == "ogg" || it.extension == "mp3" }
+val bundleLocalAssets = localAssetsRequested || (bundleLocalAssetsFlag == null && localAssetsPresent)
 val localAssetsDir = layout.buildDirectory.dir("generated/localAssets")
+
+// Only the live sets (styled assets-local/sprites/pokemon and assets-local/audio/cries) are bundled. The raw cache (assets-local/sprites-raw) and the
+// scratch directory (assets-local/sprites-styled.tmp) live outside it, and reports/logs in sprites/ are excluded.
+val copyLocalAssets by tasks.registering(Sync::class) {
+    from(rootProject.file("assets-local/sprites")) { include("pokemon/**"); into("sprites") }
+    // Official cries (personal builds only): the live set assets-local/audio/cries/<speciesId>.ogg. The raw cache
+    // (assets-local/audio/cries-raw) and the JSON logs are never bundled.
+    from(rootProject.file("assets-local/audio/cries")) { include("*.ogg", "*.mp3"); into("audio/cries") }
+    into(localAssetsDir.map { it.dir("imported") })
+}
+if (bundleLocalAssets) tasks.matching { it.name == "mergeDebugAssets" }.configureEach { dependsOn(copyLocalAssets) }
+// On every bundled build, also when the copy is up to date.
+gradle.taskGraph.whenReady {
+    if (bundleLocalAssets && allTasks.any { it.project == project && it.name == "mergeDebugAssets" })
+        logger.warn("pkmn: this debug APK contains locally imported, non-redistributable sprites or cries. Do not publish it.")
+}
+// local-assets:end
 
 // Release signing (docs/BUILD.md "Release signing"). A release artifact is only produced with a real key, or with an
 // explicit opt-in (-Ppkmn.release.allowDebugSigning=true) that signs with the debug key and is never publishable (CI uses it
@@ -64,8 +85,8 @@ android {
             signingConfig = signingConfigs.findByName("release") ?: if (allowDebugSignedRelease) signingConfigs.getByName("debug") else null
         }
     }
-    // Local official assets can only reach the debug variant.
-    sourceSets.getByName("debug").assets.srcDir(localAssetsDir)
+    // Local official assets can only reach the debug variant, and only when bundling (a copy left by an earlier build is ignored).
+    if (bundleLocalAssets) sourceSets.getByName("debug").assets.srcDir(localAssetsDir)
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -102,22 +123,6 @@ val copyAndroidNatives by tasks.registering {
 }
 tasks.matching { it.name.contains("merge") && it.name.contains("JniLibFolders") }.configureEach { dependsOn(copyAndroidNatives) }
 
-// Only the live sets (styled assets-local/sprites/pokemon and assets-local/audio/cries) are bundled. The raw cache (assets-local/sprites-raw) and the
-// scratch directory (assets-local/sprites-styled.tmp) live outside it, and reports/logs in sprites/ are excluded.
-val copyLocalAssets by tasks.registering(Sync::class) {
-    from(rootProject.file("assets-local/sprites")) { include("pokemon/**"); into("sprites") }
-    // Official cries (personal builds only): the live set assets-local/audio/cries/<speciesId>.ogg. The raw cache
-    // (assets-local/audio/cries-raw) and the JSON logs are never bundled.
-    from(rootProject.file("assets-local/audio/cries")) { include("*.ogg", "*.mp3"); into("audio/cries") }
-    into(localAssetsDir.map { it.dir("imported") })
-    doFirst {
-        if (!rootProject.file("assets-local/sprites").isDirectory) throw GradleException("pkmn.bundleLocalAssets: assets-local/sprites does not exist")
-        logger.warn("pkmn.bundleLocalAssets=true: this APK contains locally imported, non-redistributable sprites. Do not publish it.")
-    }
-}
-if (bundleLocalAssets) tasks.matching { it.name == "mergeDebugAssets" }.configureEach { dependsOn(copyLocalAssets) }
-else tasks.matching { it.name == "mergeDebugAssets" }.configureEach { doFirst { delete(localAssetsDir) } } // a stale copy must not ride along
-
 // ---------------------------------------------------------------------------------------------------------------------
 // Release guards (AN-3, AN-4). Tasks named assemble/bundle/package/sign...Release produce a distributable artifact.
 // ---------------------------------------------------------------------------------------------------------------------
@@ -128,7 +133,7 @@ val checkReleaseConfiguration by tasks.registering {
     description = "Fails a release build that has no release signing key (unless -Ppkmn.release.allowDebugSigning=true) or that asks for local assets."
     // Evaluated at execution time against the task graph, never during configuration of unrelated builds.
     doLast {
-        if (bundleLocalAssets)
+        if (localAssetsRequested)
             throw GradleException("Release build refused: pkmn.bundleLocalAssets / the personal sprite pipeline bundle non-redistributable official assets and are for debug builds only. Remove -Ppkmn.bundleLocalAssets=true.")
         if (releaseKeystore == null && !allowDebugSignedRelease)
             throw GradleException("Release signing is not configured, so no release artifact is built (it would otherwise be signed with the debug key).\n" +
@@ -197,7 +202,7 @@ tasks.register("assemblePersonalDebugWithSprites") {
     dependsOn(checkPersonalSpritePrereqs, ":tools:importSpritesRaw", ":tools:styleSprites", "assembleDebug")
     if (personalCries) dependsOn(":tools:importCriesForApk")
     doLast {
-        if (!bundleLocalAssets) throw GradleException("Local sprites were not bundled. Run the task by its full name " +
+        if (!localAssetsRequested) throw GradleException("Local sprites were not bundled. Run the task by its full name " +
             "(:android:assemblePersonalDebugWithSprites) or add -Ppkmn.bundleLocalAssets=true.")
         val debugDir = layout.buildDirectory.dir("outputs/apk/debug").get().asFile
         val built = debugDir.listFiles { f -> f.extension == "apk" }?.maxByOrNull { it.lastModified() }
