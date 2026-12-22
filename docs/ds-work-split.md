@@ -115,7 +115,9 @@ yaw within ±20°, 4-6 showcase places.
 ## Claude steps
 - **P. Prep PR**: the game framebuffer gets a depth buffer, cleared every frame (`PkmnGame.kt`), so Codex never
   edits that file. No visible change.
-- **Phase 1** battle presentation, **1b** sprites and cries, **6** characters, **7** UI: as in the spec.
+- **Phase 1** battle presentation, in four PRs: (1) camera, idle motion and the larger back sprite; (2) parallax
+  backdrops; (3) HUD and message box; (4) touch panel.
+- **1b** sprites and cries, **6** characters, **7** UI: as in the spec.
 
 ## Sources (checked 2026-12-12)
 - GPT-6.3 Astra announcement (pricing, persistent mode, "at medium effort" claim, benchmark table):

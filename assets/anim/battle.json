@@ -20,7 +20,8 @@
     "catch_absorb": 0.35,
     "catch_shake": 0.55,
     "catch_result": 0.45,
-    "victory_slide": 0.7
+    "victory_slide": 0.7,
+    "cam_intro": 0.9, "cam_attack": 0.8, "cam_hit": 0.4, "cam_throw": 1.6
   },
   "styleDurations": {
     "impact": 0.3, "slash": 0.35, "burst": 0.5, "bolt": 0.45, "beam": 0.5, "bubbles": 0.55, "leaves": 0.5, "shards": 0.5,

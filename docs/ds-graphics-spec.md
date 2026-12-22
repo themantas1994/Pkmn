@@ -42,14 +42,14 @@ comparison of BW2 and our `docs/screenshots`, plus technical write-ups (sources 
 - Generic DS-era techniques are used freely: tilted 3D camera, billboards, blob shadows, battle camera, large back
   sprite, translucent panels, rounded speech boxes.
 
-## Target look (the Phase 0 spike confirms the numbers)
+## Target look (camera numbers confirmed by the Phase 0 spike)
 
 | Item | Target |
 |---|---|
 | Logical screen | Stays 256×224. The DS screen is also 256 wide, and a 256×192 re-layout gains little (as the GBA spec's D1 found). On upright phones the 256×192 touch panel sits below it. |
 | 3D output | Into the existing 256×224 framebuffer (add a depth buffer). Nearest texture filtering, no mipmaps, no anti-aliasing: DS-style crisp low-resolution 3D. |
 | World unit | 1 unit = 1 tile = 16 texels. Ground faces reuse today's 16×16 metatile art (`MetatileTable.compose`). |
-| Default camera | Perspective, pitch ~45° (the spike tries 35/45/55) and vertical FOV ~20° (the spike tries 15/20/30). Distance is set so 1 unit = 16 px at the player's depth: `d = 224 / (2·16·tan(fov/2))`, about 40 units at 20°. The camera eases toward the player and keeps the player's sprite pixel-snapped at the screen centre. |
+| Default camera | Perspective, **pitch 55° and vertical FOV 20°** (approved by Paulo 2026-12-22 from the Phase 0 spike: the player stays visible near tall roofs, and p95 frame time was 3.395 ms vs 4.138 ms at 45°/20° and 1.950 ms for 2D, 600 frames under Xvfb software GL). Distance is set so 1 unit = 16 px at the player's depth: `d = 224 / (2·16·tan(fov/2))`, about 40 units at 20°. The camera eases toward the player and keeps the player's sprite pixel-snapped at the screen centre. |
 | Visible area | At least today's 16×14 tiles around the player, so on-sight trainers, items and NPCs stay on screen. |
 | Characters | Camera-facing billboards made from today's 16×32 sheets: alpha-tested (art alpha is 0/255), depth-tested, with an ellipse blob shadow. |
 | Geometry | Low-poly. Each texture region has at most 15 colours plus transparency (the 16-slot palettes from GBA P1). Light is baked from the upper left, and geometry has no outlines (sprites keep theirs). |
@@ -310,7 +310,7 @@ implementers for features, UI, tools and maps.
    (my call) on a minSdk-24-class phone: 60 fps aimed for, 30 fps minimum, and a scene build of at most 100 ms per map.
 7. Licence: `buildAssetManifest` reports 0 errors, new files are CC0 in `ATTRIBUTION.json`, and the review checklist is met.
 8. For Phase 0 itself: the PR is open with the spec, the spike screenshots and frame time are reported, and
-   `~/claude-config/cloud/sync.sh push` runs before the final report (its line is stated).
+   `~/claude-config/cloud/sync.sh push` runs before the final report (its line is stated). Claude only: Codex has no such script and skips this.
 
 ## Risks
 - **Scope.** Full 3D across 225 maps plus about 110 tile types of generated 3D kit is several times the GBA upgrade.
