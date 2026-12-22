@@ -24,12 +24,11 @@ All values are logical pixels. Names in code stay `Palette.*`; new constants go 
 so every screen reads one source.
 
 ### 2.1 Menu frame
-* **Battle screen (DS look, 2026-12-22):** the HUD, message box and all battle menus use the dark translucent `frame_alt` panel with
-  `Palette.LIGHT` text. This replaces the battle parts of 2.1, 2.2 and 3.1 below; every other screen still follows them.
-* Every menu, list panel, description box and dialogue box uses `ui/frame.png` (blue double line) via `Renderer.frame(...)`.
-* `frame_alt` (grey) is only for the battle message box (`Menu.NONE` text in `drawBattle`). The battle bottom area must not
-  draw a grey `frame_alt` panel behind menus. Menus replace it: `Menu.ACTION`, `Menu.GIMMICKS` and `Menu.MOVES` draw
-  `frame` only; the grey box is drawn only when `menu == NONE`.
+* **DS look (2026-12-22):** every text box, menu, YES/NO, list panel and description box is the battle panels' dark translucent
+  nine-slice, drawn with `Renderer.window(...)`; the text on it is drawn inside `Renderer.onPanel { }`, which makes
+  `Palette.LIGHT` the default ink. Windows are 95% opaque so a box underneath does not show through; the battle HUD panels
+  stay at 88%. Disabled entries are `GREY`. This replaces the blue `frame` and white-window colour rules elsewhere in this file.
+* Exception: the overworld's town-name popup and emote bubbles still use the light `Renderer.frame(...)`.
 * Frame bounds are multiples of 8 px in x, y, w, h (the 9-slice corner is 8 px) so the double line never lands on a half tile.
 * Inner padding: 8 px from the frame's outer edge to the first text column for left-aligned lists, 6 px top.
 * Full-screen list screens (Bag, Party, Dex list) get one frame around the list area and one around the description/prompt

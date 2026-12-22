@@ -23,11 +23,13 @@ object PokedexPage {
         text?.genus?.takeIf { it.isNotEmpty() }?.let { r.text(it.uppercase().replace("POKÉMON", "POKéMON").take(18), 112, 44, small = true) }
         sp.types.forEachIndexed { i, t -> r.rect(112 + i * 56, 56, 52, 12, Palette.type(t)); r.text(t.uppercase().take(6), 116 + i * 56, 58, Palette.WHITE, small = true) }
         r.text("HT ${sp.heightm} m", 112, 76); r.text("WT ${sp.weightkg} kg", 112, 88)
-        r.frame(0, 116, Renderer.W, 108)
-        if (!caught) { r.text("Catch it to learn more!", 12, 130); return }
-        val lines = wrap(text?.text ?: "", 30).take(6)
-        if (lines.isEmpty()) r.text("No data.", 12, 128)
-        lines.forEachIndexed { i, l -> r.text(l, 12, 126 + i * 14) }
+        r.onPanel {
+            r.window(0, 116, Renderer.W, 108)
+            if (!caught) { r.text("Catch it to learn more!", 12, 130); return@onPanel }
+            val lines = wrap(text?.text ?: "", 30).take(6)
+            if (lines.isEmpty()) r.text("No data.", 12, 128)
+            lines.forEachIndexed { i, l -> r.text(l, 12, 126 + i * 14) }
+        }
     }
 
     fun wrap(s: String, width: Int): List<String> {

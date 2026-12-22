@@ -49,8 +49,23 @@ class Renderer(val batch: SpriteBatch, val assets: Assets) {
         batch.packedColor = old
     }
 
+    /** The default text colour: dark on light backgrounds, light inside [onPanel]. */
+    var ink: Color = Palette.TEXT
+        private set
+
+    /** Draws [block] with light default text, for what lies on a [window]. */
+    fun onPanel(block: () -> Unit) {
+        val old = ink
+        ink = Palette.LIGHT
+        block()
+        ink = old
+    }
+
+    /** The window of text boxes and menus: the battle panels' dark translucent nine-slice. */
+    fun window(x: Int, y: Int, w: Int, h: Int, tint: Color = Palette.DIALOG) = tint(tint) { frame(x, y, w, h, alt = true) }
+
     /** Draws text with the pixel font. Returns the width drawn. */
-    fun text(s: String, x: Int, y: Int, color: Color = Palette.TEXT, small: Boolean = false): Int =
+    fun text(s: String, x: Int, y: Int, color: Color = ink, small: Boolean = false): Int =
         (if (small) assets.font6 else assets.font8).draw(this, s, x, y, color)
 
     fun textWidth(s: String, small: Boolean = false) = (if (small) assets.font6 else assets.font8).width(s)
@@ -93,8 +108,12 @@ object Palette {
     val TEXT = Color.valueOf("181010")
     val WINDOW = Color.valueOf("f8f8f0")
     val SHADE = Color.valueOf("a8a8a0")
-    /** Text on the dark battle panels. */
+    /** Text on the dark panels. */
     val LIGHT = WINDOW
+    /** Opacity of the battle HUD panels. */
+    val PANEL = Color(1f, 1f, 1f, 0.88f)
+    /** Opacity of boxes that are read over other boxes: high enough that their text does not show through. */
+    val DIALOG = Color(1f, 1f, 1f, 0.95f)
     val HP_GREEN = Color.valueOf("38b848")
     val HP_YELLOW = Color.valueOf("f8c020")
     val HP_RED = Color.valueOf("e83820")

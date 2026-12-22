@@ -465,8 +465,8 @@ highlight/shadow ramp for skin and role colour and a grey for white, lit from th
 
 | File | Notes |
 |---|---|
-| `frame.png`, `frame_alt.png` | 24×24 nine-slice with 8 px corners and edges. `frame` is the blue double-line dialogue box with a white centre; `frame_alt` is the dark battle panel (cut top-left and bottom-right corners), drawn at 88% opacity with light text for the battle HUD, message box and menus. |
-| `cursor.png`, `down_arrow.png` | 8×8. Blink the arrow at about 500 ms. |
+| `frame.png`, `frame_alt.png` | 24×24 nine-slice with 8 px corners and edges. `frame_alt` is the dark panel (cut top-left and bottom-right corners) with light text: battle HUD at 88% opacity, every other text box and menu at 95%. `frame` is the older blue double-line box, now only the town-name popup and emote bubbles. |
+| `cursor.png`, `down_arrow.png` | 8×8, gold with a dark outline so both read on dark and light. Blink the arrow at about 500 ms. |
 | `hp_bar.png` + `hp_bar.json` | 64×8. The fill rect is `{x:15,y:3,w:48,h:2}`. Fill colours: green above 50%, yellow above 20%, red otherwise. |
 | `exp_bar.png` + `exp_bar.json` | 80×8. The fill rect is `{x:18,y:3,w:60,h:2}` in the blue exp colour. |
 | `status_icons.png` | 5 × 24×8 in a row: BRN PAR PSN SLP FRZ (also listed in the json). |

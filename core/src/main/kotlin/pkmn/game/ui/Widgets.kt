@@ -62,16 +62,18 @@ class TextBox(game: PkmnGame, text: String, private val autoClose: Boolean = fal
     companion object {
         const val BOX_Y = Renderer.H - 56
         fun drawBox(r: Renderer, lines: List<String>, chars: Int, arrow: Boolean) {
-            r.frame(0, BOX_Y, Renderer.W, 56)
-            var left = chars
-            lines.forEachIndexed { i, line ->
-                val n = left.coerceIn(0, line.length)
-                r.text(line.substring(0, n), 12, BOX_Y + 14 + i * 16)
-                left -= line.length
-            }
-            if (arrow) {
-                val a = r.assets.downArrow
-                if (a != null) r.draw(a, Renderer.W - 18, BOX_Y + 42) else r.text("▼", Renderer.W - 18, BOX_Y + 40)
+            r.onPanel {
+                r.window(0, BOX_Y, Renderer.W, 56)
+                var left = chars
+                lines.forEachIndexed { i, line ->
+                    val n = left.coerceIn(0, line.length)
+                    r.text(line.substring(0, n), 12, BOX_Y + 14 + i * 16)
+                    left -= line.length
+                }
+                if (arrow) {
+                    val a = r.assets.downArrow
+                    if (a != null) r.draw(a, Renderer.W - 18, BOX_Y + 42) else r.text("▼", Renderer.W - 18, BOX_Y + 40)
+                }
             }
         }
     }
@@ -115,17 +117,19 @@ open class Menu(
 
     override fun draw(r: Renderer) {
         prompt?.let { TextBox.drawBox(r, r.assets.font8.wrap(it, 29).take(2), 999, false) }
-        val h = visible * 16 + 16
-        r.frame(x, y, width, h)
-        for (i in 0 until minOf(visible, items.size)) {
-            val idx = scroll + i
-            if (idx >= items.size) break
-            val c = if (idx in disabled) Palette.SHADE else Palette.TEXT
-            r.text(items[idx], x + 18, y + 10 + i * 16, c)
-            if (idx == cursor) r.cursor(x + 8, y + 10 + i * 16)
+        r.onPanel {
+            val h = visible * 16 + 16
+            r.window(x, y, width, h)
+            for (i in 0 until minOf(visible, items.size)) {
+                val idx = scroll + i
+                if (idx >= items.size) break
+                val c = if (idx in disabled) Palette.GREY else r.ink
+                r.text(items[idx], x + 18, y + 10 + i * 16, c)
+                if (idx == cursor) r.cursor(x + 8, y + 10 + i * 16)
+            }
+            if (scroll > 0) r.text("▲", x + width - 14, y + 4)
+            if (scroll + visible < items.size) r.text("▼", x + width - 14, y + h - 12)
         }
-        if (scroll > 0) r.text("▲", x + width - 14, y + 4)
-        if (scroll + visible < items.size) r.text("▼", x + width - 14, y + h - 12)
     }
 }
 
@@ -164,9 +168,11 @@ class NumberPicker(game: PkmnGame, private val max: Int, private val label: (Int
         if (input.justPressed(Button.B)) { pop(); onDone(null) }
     }
     override fun draw(r: Renderer) {
-        val s = label(n)
-        val w = r.textWidth(s) + 24
-        r.frame(Renderer.W - w - 4, Renderer.H - 56 - 32, w, 32)
-        r.text(s, Renderer.W - w + 8, Renderer.H - 56 - 20)
+        r.onPanel {
+            val s = label(n)
+            val w = r.textWidth(s) + 24
+            r.window(Renderer.W - w - 4, Renderer.H - 56 - 32, w, 32)
+            r.text(s, Renderer.W - w + 8, Renderer.H - 56 - 20)
+        }
     }
 }
