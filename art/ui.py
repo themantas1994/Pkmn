@@ -65,14 +65,23 @@ def darker(c, f=0.55):
 
 
 # ------------------------------------------------------------------- frames
+def battle_panel():
+    """24x24 nine-slice; 8px corners. Dark battle panel: light rim, one inner shade line, cut top-left and bottom-right corners."""
+    Y, X = np.mgrid[0:24, 0:24]
+    inset = np.minimum(np.minimum(X, Y), np.minimum(23 - X, 23 - Y))
+    inset = np.minimum(inset, np.minimum(X + Y, 46 - X - Y) - 4)
+    a = np.full((24, 24), 2, np.int8)
+    a[inset == 1] = 1
+    a[inset == 0] = 0
+    a[inset < 0] = -1
+    return pixlib.to_rgba(a, UI["frame_alt"])
+
+
 def frame(kind):
     """24x24 nine-slice; 8px corners. GSC-style double line."""
     p = UI[kind]
     a = np.full((24, 24), 0, np.int8)
-    if kind == "frame":
-        rings = {0: 3, 1: 1, 2: 3, 3: 0, 4: 2}
-    else:
-        rings = {0: 3, 1: 3, 2: 1, 3: 2, 4: 0}
+    rings = {0: 3, 1: 1, 2: 3, 3: 0, 4: 2}
     Y, X = np.mgrid[0:24, 0:24]
     inset = np.minimum(np.minimum(X, Y), np.minimum(23 - X, 23 - Y))
     for k, c in rings.items():
@@ -80,7 +89,7 @@ def frame(kind):
     # rounded outer corners
     for (cx, cy) in ((0, 0), (23, 0), (0, 23), (23, 23)):
         a[cy, cx] = -1
-        a[cy, 1 if cx == 0 else 22] = 3 if kind == "frame" else 3
+        a[cy, 1 if cx == 0 else 22] = 3
         a[1 if cy == 0 else 22, cx] = 3
         a[1 if cy == 0 else 22, 1 if cx == 0 else 22] = 3
     return pixlib.to_rgba(a, p)
@@ -399,7 +408,7 @@ def build():
     os.makedirs(OUT, exist_ok=True)
     save = lambda im, n: pixlib.save_png(im, os.path.join(OUT, n))  # noqa: E731
     save(frame("frame"), "frame.png")
-    save(frame("frame_alt"), "frame_alt.png")
+    save(battle_panel(), "frame_alt.png")
     save(pixlib.to_rgba(CURSOR, INKPAL), "cursor.png")
     save(pixlib.to_rgba(DOWN, INKPAL), "down_arrow.png")
     hp_c = UI["hp"]

@@ -1,0 +1,15 @@
+# Move menu: move list, type, PP and move data on the dark battle panels.
+wait 240
+clock 2026-10-15T12:00
+option textSpeed 3
+option animSpeed 0
+option battleAnimations true
+party pikachu:15:thunderbolt/flamethrower/surf/earthquake
+wild snorlax 30
+waitstate menu=ACTION 3000
+press A
+wait 8
+press DOWN
+wait 8
+shot battle_moves
+quit
