@@ -7,12 +7,12 @@
     "asset-grid": 1
   },
   "generatedBy": "pkmn.tools.AssetManifestTool",
-  "bundledAssets": 552,
+  "bundledAssets": 550,
   "bundledByCategory": {
     "audio": 48,
     "font": 6,
     "map": 225,
-    "other": 244,
+    "other": 242,
     "tile": 2,
     "ui": 27
   },
