@@ -39,9 +39,12 @@ interface GameAudio {
     fun playMusic(id: String, fadeMs: Int = 300) {}
     fun stopMusic(fadeMs: Int = 300) {}
     fun playSfx(id: String) {}
-    /** Tells the audio where local cry files live (never bundled in public builds) and how forms map to base species. */
-    fun configureCries(dirs: List<java.io.File>, baseOf: (String) -> String?) {}
-    /** Plays the cry of [speciesId] (a new cry cuts the previous one); falls back to the generic cry blip when there is no file. */
+    /**
+     * Tells the audio where local cry files live (never bundled in public builds), the species data its synthesised cries
+     * are built from, and how forms map to base species.
+     */
+    fun configureCries(dirs: List<java.io.File>, speciesOf: (String) -> pkmn.engine.data.SpeciesData? = { null }, baseOf: (String) -> String?) {}
+    /** Plays the cry of [speciesId] (a new cry cuts the previous one): the local file, else the species' synthesised cry. */
     fun playCry(speciesId: String) = playSfx("cry")
     /** Loads the cry ahead of [playCry]: Android sounds load asynchronously, so a cry played right after loading is silent. */
     fun prefetchCry(speciesId: String) {}

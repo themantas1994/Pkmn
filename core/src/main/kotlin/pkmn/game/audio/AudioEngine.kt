@@ -51,6 +51,8 @@ class AudioEngine(
         class StopMusic(val fadeMs: Int) : Cmd()
         class PlaySfx(val sfx: Sfx) : Cmd()
         class PlayJingle(val id: String) : Cmd()
+        class PlayCry(val pcm: ShortArray, val gain: Float) : Cmd()
+        object StopCry : Cmd()
         object StopSfx : Cmd()
     }
 
@@ -78,6 +80,9 @@ class AudioEngine(
     private val sfxStarted = LongArray(SFX_SLOTS)
     private val sfxIds = arrayOfNulls<Sfx>(SFX_SLOTS)
     private var sfxCounter = 0L
+    private var cry: ShortArray? = null
+    private var cryPos = 0
+    private var cryGain = 1f
     private val songCache = HashMap<String, Song?>()
 
     private var currentMusic: String? = null
@@ -111,6 +116,14 @@ class AudioEngine(
     fun playSfx(sfx: Sfx) { queue.add(Cmd.PlaySfx(sfx)) }
 
     fun stopAllSfx() { queue.add(Cmd.StopSfx) }
+
+    /** Plays mono PCM recorded at [sampleRate] through the SFX volume; a new cry cuts the previous one. */
+    fun playCry(pcm: ShortArray, gain: Float = 1f) { queue.add(Cmd.PlayCry(pcm, gain)) }
+
+    fun stopCry() { queue.add(Cmd.StopCry) }
+
+    /** Whether a cry is still sounding (audio-thread view; for tests/diagnostics). */
+    val isCryActive: Boolean get() = cry != null
 
     /** Plays a one-shot song (e.g. `jingle_item`), pausing the music and resuming it afterwards. */
     fun playJingle(id: String) { queue.add(Cmd.PlayJingle(id)) }
@@ -210,6 +223,18 @@ class AudioEngine(
             if (!p.isActive) { p.stop(); sfxIds[i] = null }
         }
 
+        cry?.let { c ->
+            val g = cryGain * sv / 32767f
+            val count = minOf(frames, c.size - cryPos)
+            for (f in 0 until count) {
+                val v = c[cryPos + f] * g
+                mix[f * channels] += v
+                if (channels == 2) mix[f * channels + 1] += v
+            }
+            cryPos += count
+            if (cryPos >= c.size) cry = null
+        }
+
         if (muted) java.util.Arrays.fill(dst, 0, n, 0) else ChipSynth.floatToPcm(mix, 0, dst, 0, n)
         return n
     }
@@ -226,6 +251,8 @@ class AudioEngine(
                     startFadeOut(c.fadeMs)
                 }
                 is Cmd.PlaySfx -> startSfx(c.sfx)
+                is Cmd.PlayCry -> { cry = c.pcm; cryPos = 0; cryGain = c.gain }
+                is Cmd.StopCry -> cry = null
                 is Cmd.StopSfx -> for (i in 0 until SFX_SLOTS) { sfx[i].stop(); sfxIds[i] = null }
                 is Cmd.PlayJingle -> {
                     val s = loadSong(c.id) ?: continue
