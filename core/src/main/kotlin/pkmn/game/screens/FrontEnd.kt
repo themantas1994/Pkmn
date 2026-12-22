@@ -252,6 +252,7 @@ class OptionsScreen(game: PkmnGame, private val onClose: () -> Unit) : Screen(ga
         "REDUCE MOTION" to { if (o.reduceMotion) "ON" else "OFF" },
         "ANIM SPEED" to { listOf("NORMAL", "FAST", "FASTEST")[o.animSpeed.coerceIn(0, 2)] },
         "DISPLAY" to { if (o.displayMode in DISPLAY_MODES) o.displayMode else "AUTO" },
+        "3D OVERWORLD" to { when (o.overworld3d) { true -> "ON"; false -> "OFF"; null -> "AUTO" } },
     ) + (if (game.platform.canImportAssets) listOf("IMPORT SPRITES" to { "PRESS A" }) else emptyList())
 
     private fun change(i: Int, d: Int) {
@@ -272,6 +273,7 @@ class OptionsScreen(game: PkmnGame, private val onClose: () -> Unit) : Screen(ga
             13 -> o.reduceMotion = !o.reduceMotion
             14 -> o.animSpeed = (o.animSpeed + d + 3) % 3
             15 -> o.displayMode = DISPLAY_MODES[(DISPLAY_MODES.indexOf(o.displayMode).coerceAtLeast(0) + d + DISPLAY_MODES.size) % DISPLAY_MODES.size]
+            16 -> o.overworld3d = listOf(null, true, false).let { it[(it.indexOf(o.overworld3d) + d + it.size) % it.size] }
             IMPORT_ROW -> { if (d > 0) importSprites(); return }
         }
         game.applyOptions()
@@ -286,7 +288,7 @@ class OptionsScreen(game: PkmnGame, private val onClose: () -> Unit) : Screen(ga
     }
 
     private companion object {
-        const val IMPORT_ROW = 16
+        const val IMPORT_ROW = 17
         val DISPLAY_MODES = listOf("AUTO", "CRISP", "FILL")
     }
 
@@ -305,7 +307,7 @@ class OptionsScreen(game: PkmnGame, private val onClose: () -> Unit) : Screen(ga
         r.frame(0, 0, Renderer.W, Renderer.H)
         r.text("OPTIONS", 16, 8)
         entries.forEachIndexed { i, (label, value) ->
-            val y = 22 + i * 12
+            val y = 22 + i * (if (entries.size > 17) 11 else 12)
             r.text(label, 20, y)
             r.text(value(), 150, y)
             if (i == cursor) r.cursor(10, y)

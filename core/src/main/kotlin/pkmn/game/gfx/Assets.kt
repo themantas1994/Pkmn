@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.Texture
 import com.badlogic.gdx.graphics.g2d.TextureRegion
 import pkmn.engine.data.Dex
 import pkmn.engine.util.toId
+import pkmn.game.gfx3d.SceneResources
 import java.io.File
 
 /** Animated or static tile from the world tileset. */
@@ -47,6 +48,10 @@ class Assets(private val importedDir: File?, private val dex: Dex?) {
     private val frameSplits = HashMap<Boolean, Array<TextureRegion>>()
     val cursor: TextureRegion? = region("gfx/ui/cursor.png")
     val downArrow: TextureRegion? = region("gfx/ui/down_arrow.png")
+
+    private val kit3d = lazy { SceneResources(this) }
+    internal val world3d by kit3d
+    internal fun releaseMapScene() { if (kit3d.isInitialized()) world3d.clearScene() }
 
     // ------------------------------------------------------------------ tiles
 
@@ -247,6 +252,7 @@ class Assets(private val importedDir: File?, private val dex: Dex?) {
     }
 
     fun dispose() {
+        if (kit3d.isInitialized()) world3d.dispose()
         textures.values.forEach { it?.dispose() }
         generated.forEach { it.dispose() }
         retainedPixmaps.forEach { it.dispose() }

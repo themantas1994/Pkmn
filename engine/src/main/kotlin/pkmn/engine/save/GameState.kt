@@ -36,6 +36,8 @@ data class Options(
     var showTouchControls: Boolean = true,
     /** "AUTO" (FILL on phones where integer scaling would use < 85% of the width), "CRISP" (integer) or "FILL" (sharp bilinear). */
     var displayMode: String = "AUTO",
+    /** null follows the platform default even after saving an unrelated option. */
+    var overworld3d: Boolean? = null,
 ) {
     companion object {
         /**
