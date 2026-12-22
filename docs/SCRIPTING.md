@@ -47,6 +47,7 @@ Script ids are global; the compiler rejects duplicates and unknown references.
 | `say "text"` | dialogue box (blocks) |
 | `ask "question?"` | yes/no → `result` |
 | `choice "prompt" "A" "B" ...` | menu → `result` = index |
+| `portrait <species>|off` | framed front sprite, name and types over the overworld, until `off` or the script ends |
 | `faceplayer`, `face <npc|player> <dir>`, `playerface <dir>` | turn |
 | `move <npc|player> up2 left right3` | walk a path (blocks) |
 | `walkto <npc|player> x y` | walk to a tile by the shortest free route (walls, NPCs, items, warps, water and ledges avoided); continues at once if there is no route. Scripted walks do not fire step triggers or encounters |

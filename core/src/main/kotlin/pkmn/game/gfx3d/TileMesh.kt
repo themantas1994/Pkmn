@@ -6,9 +6,10 @@ import pkmn.engine.world.MapData
 /** A square of the kit atlas in UV units. */
 internal class Art(val u: Float, val v: Float, val size: Float)
 
-/** Where the pieces get their textures: a tile's full art, or the object cut out of it (with its solid pixels). */
+/** Where the pieces get their textures: a tile's full art, a flat colour, or the object cut out of a tile (with its solid pixels). */
 internal interface ArtSource {
     fun art(tile: String): Art
+    fun colour(hex: String): Art
     fun cutout(tile: String, ground: String?): Pair<Art, BooleanArray>
 }
 
@@ -62,6 +63,59 @@ internal class TileMesh {
     fun wallZ(art: Art, shade: Float, x: Float, z0: Float, z1: Float, y0: Float, y1: Float, u0: Float = 0f, v0: Float = 0f, u1: Float = 1f, v1: Float = 1f) =
         quad(art, shade, floatArrayOf(x, y1, z1, x, y0, z1, x, y0, z0, x, y1, z0), u0, v0, u1, v1)
 
+    /** A floor tile with the parts inside one of the [shadows] (x0, z0, x1, z1 within the tile) darkened; nothing overlaps. */
+    fun shadedGround(art: Art, x: Float, z: Float, shadows: List<FloatArray>) {
+        if (shadows.isEmpty()) return ground(art, x, z, 0f)
+        fun cuts(i: Int) = (shadows.flatMap { listOf(it[i], it[i + 2]) } + 0f + 1f).map { it.coerceIn(0f, 1f) }.distinct().sorted()
+        for ((u0, u1) in cuts(0).zipWithNext()) for ((v0, v1) in cuts(1).zipWithNext()) {
+            val u = (u0 + u1) / 2
+            val v = (v0 + v1) / 2
+            val shade = if (shadows.any { u > it[0] && u < it[2] && v > it[1] && v < it[3] }) SHADOW else TOP
+            quad(art, shade, floatArrayOf(x + u0, 0f, z + v0, x + u0, 0f, z + v1, x + u1, 0f, z + v1, x + u1, 0f, z + v0), u0, v0, u1, v1)
+        }
+    }
+
+    /**
+     * A quad with a one pixel [ink] line along the chosen [edges] (top, bottom, left, right of its art) and the art inside;
+     * [width] and [height] are its size in tiles.
+     */
+    fun framed(art: Art, ink: Art, shade: Float, p: FloatArray, width: Float, height: Float, edges: BooleanArray) {
+        fun cuts(length: Float, low: Boolean, high: Boolean): List<Float> {
+            val line = minOf(1f / Cutout.SIZE / length, .5f)
+            return listOfNotNull(0f, line.takeIf { low }, (1 - line).takeIf { high }, 1f).distinct()
+        }
+        val us = cuts(width, edges[2], edges[3])
+        val vs = cuts(height, edges[0], edges[1])
+        fun at(u: Float, v: Float) = FloatArray(3) { i ->
+            val top = p[i] + (p[9 + i] - p[i]) * u
+            val bottom = p[3 + i] + (p[6 + i] - p[3 + i]) * u
+            top + (bottom - top) * v
+        }
+        for ((u0, u1) in us.zipWithNext()) for ((v0, v1) in vs.zipWithNext()) {
+            val inked = (edges[2] && u0 == 0f) || (edges[3] && u1 == 1f) || (edges[0] && v0 == 0f) || (edges[1] && v1 == 1f)
+            quad(if (inked) ink else art, shade, at(u0, v0) + at(u0, v1) + at(u1, v1) + at(u1, v0), u0, v0, u1, v1)
+        }
+    }
+
+    /**
+     * A box from (x0, y0, z0) to (x1, y1, z1) with inked edges. A side in [joined] (south, north, east, west) continues into a
+     * neighbouring piece: it has no face and no line there. Without [ink] the faces are plain.
+     */
+    fun solidBox(top: Art, side: Art, ink: Art?, x0: Float, x1: Float, y0: Float, y1: Float, z0: Float, z1: Float,
+                 joined: BooleanArray = BooleanArray(4)) {
+        val (south, north, east, west) = joined
+        fun face(art: Art, shade: Float, p: FloatArray, w: Float, h: Float, edges: BooleanArray) =
+            if (ink == null) quad(art, shade, p) else framed(art, ink, shade, p, w, h, edges)
+        val w = x1 - x0
+        val d = z1 - z0
+        val h = y1 - y0
+        face(top, TOP, floatArrayOf(x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0), w, d, booleanArrayOf(!north, !south, !west, !east))
+        if (!south) face(side, SOUTH, floatArrayOf(x0, y1, z1, x0, y0, z1, x1, y0, z1, x1, y1, z1), w, h, booleanArrayOf(false, true, !west, !east))
+        if (!north) face(side, NORTH, floatArrayOf(x1, y1, z0, x1, y0, z0, x0, y0, z0, x0, y1, z0), w, h, booleanArrayOf(false, true, !east, !west))
+        if (!east) face(side, SIDE, floatArrayOf(x1, y1, z1, x1, y0, z1, x1, y0, z0, x1, y1, z0), d, h, booleanArrayOf(false, true, !south, !north))
+        if (!west) face(side, SIDE, floatArrayOf(x0, y1, z1, x0, y0, z1, x0, y0, z0, x0, y1, z0), d, h, booleanArrayOf(false, true, !south, !north))
+    }
+
     /** The sides and top of a box; [hidden] skips the sides (south, north, east, west) that a neighbour covers. */
     fun box(top: Art, side: Art, x: Float, z: Float, w: Float, d: Float, h: Float, hidden: BooleanArray = BooleanArray(4)) {
         ground(top, x, z, h, w, d)
@@ -75,7 +129,8 @@ internal class TileMesh {
      * The object of a cut-out tile as a solid [width] x [height] slab of [depth], centred on (cx, cz): its art on the front
      * and back and, with [sides], a strip along every edge of its silhouette in the colour of the edge pixel.
      */
-    fun extrude(art: Art, solid: BooleanArray, cx: Float, cz: Float, width: Float, height: Float, depth: Float, sides: Boolean = true) {
+    fun extrude(art: Art, solid: BooleanArray, cx: Float, cz: Float, width: Float, height: Float, depth: Float, sides: Boolean = true,
+                topLine: Boolean = true) {
         val n = Cutout.SIZE
         val x0 = cx - width / 2
         val front = cz + depth / 2
@@ -98,9 +153,13 @@ internal class TileMesh {
                 val edge = px < n && at(px, py) && !at(px, py - 1)
                 if (edge && start < 0) start = px
                 if (!edge && start >= 0) {
-                    val row = t(inward(start, py, 0, 1).second)
-                    quad(art, TOP * .92f, floatArrayOf(x(start), y(py), back, x(start), y(py), front, x(px), y(py), front, x(px), y(py), back),
+                    // the far edge of each top keeps the (dark) edge pixel: seen from above it is what outlines the object
+                    val line = if (topLine) minOf(back + 1f / n, front) else back
+                    fun strip(z0: Float, z1: Float, row: Float) = quad(art, TOP * .92f,
+                        floatArrayOf(x(start), y(py), z0, x(start), y(py), z1, x(px), y(py), z1, x(px), y(py), z0),
                         start / n.toFloat(), row, px / n.toFloat(), row)
+                    if (line > back) strip(back, line, t(py))
+                    strip(line, front, t(inward(start, py, 0, 1).second))
                     start = -1
                 }
             }
@@ -129,6 +188,7 @@ internal class TileMesh {
         const val SOUTH = .86f
         const val SIDE = .72f
         const val NORTH = .6f
+        const val SHADOW = .66f
     }
 }
 
@@ -153,13 +213,83 @@ internal class MapMesher(private val kit: Kit, private val art: ArtSource, val m
     /** The floor under an object that does not name one: the commonest flat neighbour, else the map's commonest floor. */
     private fun floorUnder(map: MapData, x: Int, y: Int, fallback: String): String {
         val near = listOf(0 to 1, 1 to 0, -1 to 0, 0 to -1).mapNotNull { (dx, dy) ->
-            if (!map.inBounds(x + dx, y + dy)) null else map.tileAt(x + dx, y + dy).takeIf { piece(it)?.kind == Kind.flat && it != "void" }
+            // a rug or a staircase next to furniture does not reach under it
+            if (!map.inBounds(x + dx, y + dy)) null else map.tileAt(x + dx, y + dy)
+                .takeIf { piece(it)?.kind == Kind.flat && it != "void" && !it.startsWith("rug") && !it.startsWith("stairs") }
         }
         return near.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: fallback
     }
 
     fun commonFloor(map: MapData): String = map.ground.groupingBy { map.tilePalette[it] }.eachCount()
         .filterKeys { piece(it)?.kind == Kind.flat && it != "void" }.maxByOrNull { it.value }?.key ?: "grass"
+
+    private fun colour(name: String) = art.colour(kit.colours.getValue(name))
+
+    /** A seat on four legs with a back on the side away from its table (or toward a wall), so it can be walked onto. */
+    private fun chair(x: Float, z: Float, height: Float, around: List<Piece?>) {
+        val ink = colour("ink")
+        val wood = colour("wood")
+        val leg = colour("wood_dark")
+        // south, north, east, west: the back goes opposite the table, else against a wall, else north
+        val table = around.indexOfFirst { it?.kind == Kind.table }
+        val back = if (table >= 0) table xor 1 else around.indexOfFirst { it?.kind == Kind.block }.takeIf { it >= 0 } ?: 1
+        for (lx in floatArrayOf(.19f, .69f)) for (lz in floatArrayOf(.16f, .68f))
+            mesh.solidBox(leg, leg, null, x + lx, x + lx + .12f, 0f, height - .08f, z + lz, z + lz + .12f)
+        mesh.solidBox(colour("seat"), wood, ink, x + .19f, x + .81f, height - .08f, height, z + .16f, z + .8f)
+        // the back: two thin posts and a rail, open so that the seat and whoever sits on it show through from behind
+        fun part(from: Float, to: Float, y0: Float, y1: Float, art: Art) {
+            // from..to is a share of the back's length; the back is .08 thick on its side of the seat
+            val across = back == 0 || back == 1
+            val x0 = if (across) .19f + .62f * from else if (back == 2) .73f else .19f
+            val x1 = if (across) .19f + .62f * to else x0 + .08f
+            val z0 = if (!across) .16f + .64f * from else if (back == 0) .72f else .16f
+            val z1 = if (!across) .16f + .64f * to else z0 + .08f
+            mesh.solidBox(art, art, null, x + x0, x + x1, y0, y1, z + z0, z + z1)
+        }
+        part(0f, .14f, height, height + .2f, leg)
+        part(.86f, 1f, height, height + .2f, leg)
+        part(0f, 1f, height + .2f, height + .32f, wood)
+    }
+
+    /** A top on legs; [joined] sides (south, north, east, west) run on into the next table and have no legs. */
+    private fun table(x: Float, z: Float, height: Float, joined: BooleanArray) {
+        val (south, north, east, west) = joined
+        val x0 = x + if (west) 0f else .06f
+        val x1 = x + if (east) 1f else .94f
+        val z0 = z + if (north) 0f else .1f
+        val z1 = z + if (south) 1f else .9f
+        val leg = colour("wood_dark")
+        val under = height - .12f
+        for ((atEast, atSouth) in listOf(false to false, true to false, false to true, true to true)) {
+            if ((if (atEast) east else west) || (if (atSouth) south else north)) continue
+            val lx = if (atEast) x1 - .18f else x0 + .04f
+            val lz = if (atSouth) z1 - .18f else z0 + .04f
+            mesh.solidBox(leg, leg, null, lx, lx + .14f, 0f, under, lz, lz + .14f)
+        }
+        mesh.solidBox(colour("wood"), colour("wood_light"), colour("ink"), x0, x1, under, height, z0, z1, joined)
+    }
+
+    /** Shadows on a floor tile from furniture standing to its north or west (the light comes from the upper left). */
+    private fun castShadows(north: Piece?, west: Piece?): List<FloatArray> {
+        fun casts(p: Piece?) = p?.kind == Kind.box && p.width == 1f
+        if (!casts(north) && !casts(west)) return emptyList() // most floor tiles: build nothing
+        return listOfNotNull(
+            floatArrayOf(.06f, 0f, 1f, .19f).takeIf { casts(north) },
+            floatArrayOf(0f, .06f, .13f, 1f).takeIf { casts(west) },
+        )
+    }
+
+    /** The shadow under a cut-out object: as wide as its art, roughly round. */
+    private fun footShadow(solid: BooleanArray, width: Float, centreZ: Float): List<FloatArray> {
+        val columns = (0 until Cutout.SIZE).filter { x -> (0 until Cutout.SIZE).any { solid[it * Cutout.SIZE + x] } }
+        if (columns.isEmpty()) return emptyList()
+        val x0 = .5f - width / 2 + width * columns.first() / Cutout.SIZE
+        val x1 = .5f - width / 2 + width * (columns.last() + 1) / Cutout.SIZE
+        return listOf(
+            floatArrayOf(x0, centreZ - .06f, x1 + .08f, centreZ + .3f),
+            floatArrayOf(x0 + .1f, centreZ - .14f, x1 - .02f, centreZ + .4f),
+        )
+    }
 
     /** Adds the tiles [xs] x [ys] of [map], shifted by (ox, oz). [animated] says which tiles change over time. */
     fun map(map: MapData, info: MapGraphics, ox: Int, oz: Int, xs: IntRange, ys: IntRange, animated: (String) -> Boolean): List<Animated> {
@@ -195,13 +325,26 @@ internal class MapMesher(private val kit: Kit, private val art: ArtSource, val m
             val x = (ox + tx).toFloat()
             val z = (oz + ty).toFloat()
             fun floorArt() = art.art(floorUnder(map, tx, ty, p.ground ?: floor))
-            fun flat(tile: String, y: Float) {
-                if (animated(tile)) moving.add(Animated(tile, ox + tx, oz + ty, y + mesh.lift)) else mesh.ground(art.art(tile), x, z, y)
-            }
             fun neighbour(dx: Int, dy: Int): Piece? = if (map.inBounds(tx + dx, ty + dy)) piece(map.tileAt(tx + dx, ty + dy)) else null
             val around = arrayOf(0 to 1, 0 to -1, 1 to 0, -1 to 0) // south, north, east, west
+            val neighbours by lazy(LazyThreadSafetyMode.NONE) { around.map { neighbour(it.first, it.second) } }
+            fun flat(tile: String, y: Float) {
+                if (animated(tile)) moving.add(Animated(tile, ox + tx, oz + ty, y + mesh.lift))
+                else if (y == 0f) mesh.shadedGround(art.art(tile), x, z, castShadows(neighbour(0, -1), neighbour(-1, 0)))
+                else mesh.ground(art.art(tile), x, z, y)
+            }
             when (p.kind) {
                 Kind.flat, Kind.part -> flat(name, 0f)
+                Kind.chair -> {
+                    mesh.shadedGround(floorArt(), x, z, listOf(floatArrayOf(.25f, .3f, .9f, .9f)))
+                    chair(x, z, p.height, neighbours)
+                }
+                Kind.table -> {
+                    val joined = BooleanArray(4) { neighbours[it]?.kind == Kind.table }
+                    mesh.shadedGround(floorArt(), x, z, listOf(floatArrayOf(
+                        if (joined[3]) 0f else .12f, if (joined[1]) 0f else .24f, 1f, if (joined[0]) 1f else .98f)))
+                    table(x, z, p.height, joined)
+                }
                 Kind.water -> {
                     flat(name, p.height)
                     val bank = art.art(name)
@@ -224,12 +367,19 @@ internal class MapMesher(private val kit: Kit, private val art: ArtSource, val m
                 Kind.box -> {
                     mesh.ground(floorArt(), x, z, 0f)
                     val face = art.art(name)
-                    mesh.box(face, face, x + (1 - p.width) / 2, z, p.width, 1f, p.height)
+                    val top = p.top?.let { colour(it) } ?: face
+                    val x0 = x + (1 - p.width) / 2
+                    // a whole row of the same furniture is one body
+                    val joined = BooleanArray(4) { i -> p.width == 1f && neighbours[i].let { it?.kind == Kind.box && it.height == p.height } }
+                    mesh.solidBox(top, face, colour("ink"), x0, x0 + p.width, 0f, p.height, z, z + 1, joined)
                 }
                 Kind.card -> {
-                    mesh.ground(floorArt(), x, z, 0f)
                     val (cut, solid) = art.cutout(name, p.ground ?: floorUnder(map, tx, ty, floor))
-                    mesh.extrude(cut, solid, x + .5f, z + .55f - p.depth / 4, p.width, p.height, p.depth)
+                    val centre = .55f - p.depth / 4
+                    // trees need no help to be seen, and a forest is slow to build with a shadow and a top line on each
+                    val tree = name.startsWith("tree")
+                    mesh.shadedGround(floorArt(), x, z, if (tree) emptyList() else footShadow(solid, p.width, centre))
+                    mesh.extrude(cut, solid, x + .5f, z + centre, p.width, p.height, p.depth, topLine = !tree)
                 }
                 Kind.gate -> {
                     mesh.ground(floorArt(), x, z, 0f)

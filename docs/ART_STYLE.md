@@ -517,6 +517,8 @@ rendering"). Rules that keep a tile readable in 3D:
 
 * An object tile (sign, rock, statue...) needs a dark outline all round, or the background cut-out leaks into it.
 * Its background must be the floor colours it stands on, or colours that repeat along the tile's border.
+* An object whose art fills the whole tile in floor colours cannot be cut out: make it a `block` (as `bush_blossom`).
+* Chairs and tables are modelled, not cut from their tiles; their flat colours are `COLOURS` in `art/kit3d.py`.
 * Walls read best with a `top` tile that differs from the front (`tops` in `art/kit3d.py`).
 * Light is baked from the upper left: tops full, fronts 0.86, sides 0.72, backs 0.6.
 

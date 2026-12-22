@@ -125,10 +125,10 @@ internal class Billboards(private val assets: Assets) : GroupStrategy, Disposabl
         characters.clear()
         tint.set(light).lerp(Color.WHITE, .35f)
         val map = scene.map
-        fun item(kind: String, x: Int, y: Int, scale: Float = 1f) {
+        fun item(kind: String, x: Int, y: Int, scale: Float = 1f) =
             sprite(assets.character(kind)[0][0], x + .5f, y + .5f, scene.height(x, y), scale, scale)
-        }
-        for (i in map.items) if (!i.hidden && rules.itemVisible(map, i)) item("itemball", i.x, i.y)
+        // an item behind a tree or a wall shows through like a character, or it is easy to walk past
+        for (i in map.items) if (!i.hidden && rules.itemVisible(map, i)) characters.add(item("itemball", i.x, i.y))
         for (o in map.obstacles) item(o.kind, o.x, o.y)
         clearing?.let { (o, a) -> if ((a[0] * 8).toInt() % 2 == 0) item(o.kind, o.x, o.y, 1 - a[0]) }
         for (actor in actors) {

@@ -9,11 +9,12 @@ import pkmn.engine.world.MapData
 
 /**
  * flat: the tile's art on the ground. water: sunken, with banks. block: a wall with the art on top and sides. box: furniture.
+ * chair: a walkable seat with legs and a back, turned away from its table. table: a top on legs, joined to adjacent tables.
  * card: the object cut out of the art, standing with some thickness. gate: the whole art upright at the back of a walkable tile.
  * step: a low ledge. bridge: a deck with rails. part: belongs to a building or to the tile named [Piece.owner].
  */
 @Serializable
-internal enum class Kind { flat, water, block, box, card, gate, step, bridge, part }
+internal enum class Kind { flat, water, block, box, chair, table, card, gate, step, bridge, part }
 
 @Serializable
 internal data class Piece(
@@ -21,9 +22,9 @@ internal data class Piece(
     val owner: String? = null, val dx: Int = 0, val dy: Int = 0, val top: String? = null,
 )
 
-/** [buildings] maps a prefab id to its footprint, "WxD" in tiles. */
+/** [buildings] maps a prefab id to its footprint, "WxD" in tiles; [colours] names the flat RRGGBB colours of modelled parts. */
 @Serializable
-internal data class Kit(val tiles: Map<String, Piece>, val buildings: Map<String, String>) {
+internal data class Kit(val tiles: Map<String, Piece>, val buildings: Map<String, String>, val colours: Map<String, String>) {
     fun footprint(prefab: String): Pair<Int, Int> {
         val (w, d) = buildings.getValue(prefab).split('x')
         return w.toInt() to d.toInt()

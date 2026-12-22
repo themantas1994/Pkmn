@@ -43,7 +43,7 @@ class ScriptHost(
         }
     }
 
-    private fun finish() { if (!finished) { finished = true; onFinish() } }
+    private fun finish() { if (!finished) { finished = true; ow.portrait = null; onFinish() } }
 
     private fun resume(v: Int = 0) { vm.resume(v); step() }
 
@@ -60,6 +60,7 @@ class ScriptHost(
             is ScriptRequest.Sfx -> game.audio.playSfx(req.id)
             is ScriptRequest.SetVisible -> ow.setNpcVisible(req.npc, req.visible)
             is ScriptRequest.Weather -> {}
+            is ScriptRequest.Portrait -> ow.portrait = req.species?.let { ctx.dex.species(it) }
             else -> {}
         }
     }

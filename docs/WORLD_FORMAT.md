@@ -87,11 +87,16 @@ prefab id its footprint (`"WxD"`). The geometry is built at runtime from each ti
 | `flat` | the tile on the ground, animated if the tile is |
 | `water` | sunk by `height`, with banks against the land |
 | `block` | a wall of `height`: `top` art (or its own) on top, its own art on the sides |
-| `box` | furniture: a `width` x 1 box of `height` |
-| `card` | the object cut out of the art (flood fill from the border over its `ground`), `height` tall and `depth` thick |
+| `box` | furniture: a `width` x 1 box of `height` with a dark line along its edges; `top` may name one of the kit's `colours` |
+| `chair` | a walkable seat on legs with a back on the side away from its table, in the kit's `colours` |
+| `table` | a top on legs in the kit's `colours`, joined to the tables next to it; items on it rest on the top |
+| `card` | the object cut out of the art (flood fill from the border over its `ground`) with its silhouette darkened, `height` tall and `depth` thick |
 | `gate` | the whole art upright at the back of a walkable entrance tile |
 | `step`, `bridge` | a low ledge; a deck with rails |
 | `part` | belongs to a prefab (drawn as part of its house) or to the `owner` tile at (`dx`, `dy`) |
+
+Furniture and objects (not trees) darken the floor beneath them, so they stand out from a floor of their own colour.
+Gym maze walls are only half a tile high: a whole one would hide the path behind it.
 
 A prefab stamp becomes a house: its leading roof rows make a pitched roof, its other rows the front wall, so doors, windows and
 signs stay where the art has them. Windows glow at night.

@@ -1,5 +1,6 @@
 package pkmn.game.overworld
 
+import pkmn.engine.data.SpeciesData
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.Color
@@ -842,6 +843,9 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
         }
     }
 
+    /** The Pokémon a script is showing in a framed window (the `portrait` command). */
+    var portrait: SpeciesData? = null
+
     fun wait(seconds: Float, then: () -> Unit) { waitTimer = seconds; waitDone = then }
     fun shakeScreen() { shake = 0.5f }
 
@@ -914,6 +918,7 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
             r.frame(4, 4, w, 24)
             r.text(popupText!!, 14, 12)
         }
+        portrait?.let { SpeciesPortrait.draw(r, it) }
         if (fade > 0) r.rect(0f, 0f, Renderer.W.toFloat(), Renderer.H.toFloat(), Color(fadeColor.r, fadeColor.g, fadeColor.b, fade))
         battleIntro?.let { t ->
             if (t < 0.45f) {

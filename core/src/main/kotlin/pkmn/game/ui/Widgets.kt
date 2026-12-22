@@ -4,6 +4,7 @@ import pkmn.game.PkmnGame
 import pkmn.game.battle.BattlePanel
 import pkmn.game.battle.BattleScreen
 import pkmn.game.gfx.Palette
+import pkmn.game.gfx.PixelFont
 import pkmn.game.gfx.Renderer
 import pkmn.game.input.Button
 import pkmn.game.input.InputState
@@ -25,17 +26,11 @@ class TextBox(game: PkmnGame, text: String, private val autoClose: Boolean = fal
     override val opaque = false
     override fun touchPanel() = if (overBattle() || overPanelScreen()) BattlePanel.message(skip = false) else null
     override fun panelSelect(index: Int) {}
-    private val pages: List<List<String>>
+    private val pages = pages(game.assets.font8, text)
     private var page = 0
     private var shown = 0f
     private var finishedPage = false
     private var autoTimer = 0f
-
-    init {
-        val font = game.assets.font8
-        val maxWidth = Renderer.W - 24
-        pages = text.split('\u000C').flatMap { box -> font.wrap(box, maxWidth).chunked(2) }.ifEmpty { listOf(listOf("")) }
-    }
 
     private val charsPerSecond: Float get() = when (game.options.textSpeed) { 0 -> 30f; 1 -> 60f; 2 -> 120f; else -> 10000f }
 
@@ -64,6 +59,10 @@ class TextBox(game: PkmnGame, text: String, private val autoClose: Boolean = fal
 
     companion object {
         const val BOX_Y = Renderer.H - 56
+        /** [text] as the box shows it: wrapped, two lines a page; a form feed starts a new page. */
+        fun pages(font: PixelFont, text: String): List<List<String>> =
+            text.split('\u000C').flatMap { font.wrap(it, Renderer.W - 24).chunked(2) }.ifEmpty { listOf(listOf("")) }
+
         fun drawBox(r: Renderer, lines: List<String>, chars: Int, arrow: Boolean) {
             r.onPanel {
                 r.window(0, BOX_Y, Renderer.W, 56)
@@ -152,7 +151,8 @@ private fun Screen.overBattle() = game.screens().let { s -> s.getOrNull(s.indexO
 /** YES/NO box shown above the dialogue box. */
 class YesNo(game: PkmnGame, question: String?, onAnswer: (Boolean) -> Unit) :
     Menu(game, listOf("YES", "NO"), Renderer.W - 64, Renderer.H - 56 - 48, 56, onCancel = { onAnswer(false) }, onSelect = { onAnswer(it == 0) }) {
-    init { prompt = question }
+    // the page the text box ended on: a long question would otherwise show its first lines and cut off what is being asked
+    init { prompt = question?.let { TextBox.pages(game.assets.font8, it).last().joinToString(" ") } }
     override fun touchPanel() = if (overBattle() || overPanelScreen()) BattlePanel.yesNo(cursor) else null
 }
 

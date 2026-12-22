@@ -1,5 +1,7 @@
 package pkmn.game.screens
 
+import com.badlogic.gdx.graphics.Texture
+import com.badlogic.gdx.graphics.g2d.TextureRegion
 import pkmn.engine.campaign.Acquisition
 import pkmn.engine.campaign.GameContext
 import pkmn.engine.campaign.Nicknames
@@ -33,6 +35,55 @@ object PokedexPage {
     }
 }
 
+/** A framed front sprite with name and types, above the dialogue box: what the player is being offered. */
+object SpeciesPortrait {
+    private const val W = 128
+    private const val PICTURE_W = 112
+    private const val PICTURE_H = 100
+    private const val CHIP = 52
+    private val art = HashMap<Texture, TextureRegion>()
+
+    fun draw(r: Renderer, sp: SpeciesData) {
+        r.onPanel {
+            r.window((Renderer.W - W) / 2, 8, W, 152)
+            // the art alone, as big as it fits in whole steps: most sprites are mostly margin
+            val picture = r.assets.pokemon(sp.id).let { region -> art.getOrPut(region.texture) { trimmed(region) } }
+            val scale = minOf(PICTURE_W / picture.regionWidth, PICTURE_H / picture.regionHeight).coerceAtLeast(1)
+            val w = picture.regionWidth * scale
+            val h = picture.regionHeight * scale
+            r.draw(picture, ((Renderer.W - w) / 2).toFloat(), (14 + (PICTURE_H - h) / 2).toFloat(), w.toFloat(), h.toFloat())
+            val name = sp.name.uppercase()
+            r.text(name, (Renderer.W - r.textWidth(name)) / 2, 120)
+            var chip = (Renderer.W - (sp.types.size * CHIP + (sp.types.size - 1) * 4)) / 2
+            for (type in sp.types) {
+                val label = type.uppercase()
+                r.rect(chip, 138, CHIP, 12, Palette.type(type))
+                r.text(label, chip + (CHIP - r.textWidth(label, small = true)) / 2, 140, Palette.WHITE, small = true)
+                chip += CHIP + 4
+            }
+        }
+    }
+
+    /** The part of [region] that is not transparent. */
+    private fun trimmed(region: TextureRegion): TextureRegion {
+        val data = region.texture.textureData
+        if (!data.isPrepared) data.prepare()
+        val pixels = data.consumePixmap()
+        var left = region.regionWidth
+        var top = region.regionHeight
+        var right = -1
+        var bottom = -1
+        for (y in 0 until region.regionHeight) for (x in 0 until region.regionWidth) {
+            if (pixels.getPixel(region.regionX + x, region.regionY + y) and 255 == 0) continue
+            left = minOf(left, x); right = maxOf(right, x)
+            top = minOf(top, y); bottom = maxOf(bottom, y)
+        }
+        if (data.disposePixmap()) pixels.dispose()
+        if (right < 0) return region
+        return TextureRegion(region.texture, region.regionX + left, region.regionY + top, right - left + 1, bottom - top + 1)
+    }
+}
+
 /**
  * The Pokédex entry shown when a species is registered for the first time. A or B returns to the game through
  * [onClose]; Android Back does the same, so the player can never be stranded here.
@@ -49,7 +100,7 @@ class PokedexEntryScreen(game: PkmnGame, private val ctx: GameContext, private v
     override fun draw(r: Renderer) {
         r.rect(0, 0, Renderer.W, Renderer.H, Palette.WINDOW)
         PokedexPage.draw(r, ctx, mon.species(ctx.dex), caught = true, shiny = mon.shiny)
-        r.text("▼", Renderer.W - 16, Renderer.H - 14, small = true)
+        r.onPanel { r.text("▼", Renderer.W - 16, Renderer.H - 14, small = true) } // it sits on the entry's dark window
     }
 }
 
