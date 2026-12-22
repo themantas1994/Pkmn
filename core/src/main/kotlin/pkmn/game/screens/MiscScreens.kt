@@ -93,7 +93,7 @@ class ShopScreen(game: PkmnGame, private val ctx: GameContext, private val shopI
 
     private fun buy() {
         val items = shop?.items ?: emptyList()
-        val labels = items.map { "${ctx.itemName(it).uppercase().take(14).padEnd(14)} ¥${price(it)}" } + "CANCEL"
+        val labels = items.map { "${ctx.itemName(it).uppercase().take(14)}\t¥${price(it)}" } + "CANCEL"
         push(Menu(game, labels, 8, 8, 236, visible = minOf(8, labels.size), onCancel = { mainMenu("Is there anything else?") }) { i ->
             if (i >= items.size) { mainMenu("Is there anything else?"); return@Menu }
             val id = items[i]
@@ -127,7 +127,7 @@ class ShopScreen(game: PkmnGame, private val ctx: GameContext, private val shopI
     private fun sell() {
         val items = ctx.state.bag.keys.filter { ctx.dex.itemOrNull(it)?.let { d -> d.price > 0 && d.category != pkmn.engine.data.ItemCategory.KEY } == true }
         if (items.isEmpty()) { game.say("You don't have anything I can buy.") { mainMenu("Is there anything else?") }; return }
-        val labels = items.map { "${ctx.itemName(it).uppercase().take(14).padEnd(14)} ×${ctx.state.itemCount(it)}" } + "CANCEL"
+        val labels = items.map { "${ctx.itemName(it).uppercase().take(14)}\t×${ctx.state.itemCount(it)}" } + "CANCEL"
         push(Menu(game, labels, 8, 8, 236, visible = minOf(8, labels.size), onCancel = { mainMenu("Is there anything else?") }) { i ->
             if (i >= items.size) { mainMenu("Is there anything else?"); return@Menu }
             val id = items[i]
@@ -325,7 +325,7 @@ class QuestScreen(game: PkmnGame, private val ctx: GameContext) : Screen(game) {
             r.window(0, 136, Renderer.W, 88)
             val step = def?.steps?.getOrNull(q.step)
             val body = (def?.description ?: "") + if (!q.completed && step != null) "\nNEXT: $step" else if (q.completed) "\nCompleted!" else ""
-            r.assets.font6.wrap(body, 40).take(6).forEachIndexed { i, l -> r.text(l, 10, 146 + i * 12, small = true) }
+            r.assets.font6.wrap(body, 240).take(6).forEachIndexed { i, l -> r.text(l, 10, 146 + i * 12, small = true) }
         }
     }
 }
@@ -438,7 +438,7 @@ class HallOfFameScreen(game: PkmnGame, private val ctx: GameContext, private val
     }
     override fun draw(r: Renderer) {
         r.rect(0, 0, Renderer.W, Renderer.H, Palette.BLACK)
-        r.text("HALL OF FAME", 80, 12, Palette.HIGHLIGHT)
+        r.text("HALL OF FAME", (Renderer.W - r.textWidth("HALL OF FAME")) / 2, 12, Palette.HIGHLIGHT)
         val party = ctx.state.party
         val shown = minOf(party.size, (t / 0.8f).toInt() + 1)
         for (i in 0 until shown) {

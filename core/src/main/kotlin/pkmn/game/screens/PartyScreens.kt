@@ -276,20 +276,21 @@ class SummaryScreen(game: PkmnGame, private val ctx: GameContext, private val mo
                     r.text("BALL/${ctx.itemName(mon.ball).uppercase()}", 12, 194)
                 }
                 1 -> {
-                    r.text("HP     ${mon.hp}/${mon.maxHp(dex)}", 12, 110)
+                    r.text("HP", 12, 110); r.text("${mon.hp}/${mon.maxHp(dex)}", 72, 110)
                     for ((i, s) in Stat.NON_HP.withIndex()) {
                         val mark = when (s) { mon.statNature.plus -> "+"; mon.statNature.minus -> "-"; else -> " " }
-                        r.text("${s.label.uppercase().padEnd(7)}${mon.stat(dex, s).toString().padStart(4)} $mark", 12, 124 + i * 14)
+                        r.text(s.label.uppercase(), 12, 124 + i * 14); r.textRight(mon.stat(dex, s).toString(), 96, 124 + i * 14); r.text(mark, 100, 124 + i * 14)
                     }
                     r.text("EV ${mon.evs.total}/510", 12, 196, small = true)
                     r.text(dex.abilityOrNull(mon.ability(dex))?.shortDesc?.take(40) ?: "", 12, 208, small = true)
                 }
                 2 -> {
                     // Individual values (0-31) and effort values (max 252 each, 510 total) behind the stats on page 2.
-                    r.text("STAT      IV   EV", 12, 110)
+                    r.text("STAT", 12, 110); r.textRight("IV", 108, 110); r.textRight("EV", 148, 110)
                     for ((i, s) in Stat.entries.withIndex()) {
                         val mark = when (s) { mon.statNature.plus -> "+"; mon.statNature.minus -> "-"; else -> " " }
-                        r.text("${s.label.uppercase().take(7).padEnd(7)}$mark ${mon.ivs[s].toString().padStart(3)}  ${mon.evs[s].toString().padStart(3)}", 12, 124 + i * 12)
+                        r.text(s.label.uppercase().take(7), 12, 124 + i * 12); r.text(mark, 72, 124 + i * 12)
+                        r.textRight(mon.ivs[s].toString(), 108, 124 + i * 12); r.textRight(mon.evs[s].toString(), 148, 124 + i * 12)
                     }
                     r.text("TOTAL EV ${mon.evs.total}/510", 12, 198, small = true)
                 }

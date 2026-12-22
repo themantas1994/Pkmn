@@ -70,6 +70,9 @@ class Renderer(val batch: SpriteBatch, val assets: Assets) {
 
     fun textWidth(s: String, small: Boolean = false) = (if (small) assets.font6 else assets.font8).width(s)
 
+    /** Text that ends at [right], for columns of numbers and prices. */
+    fun textRight(s: String, right: Int, y: Int, color: Color = ink, small: Boolean = false) = text(s, right - textWidth(s, small), y, color, small)
+
     /** GSC-style framed window using the 9-slice frame texture (or a drawn fallback). */
     fun frame(x: Int, y: Int, w: Int, h: Int, alt: Boolean = false) {
         val f = if (alt) assets.frameAlt else assets.frame

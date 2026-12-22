@@ -30,8 +30,8 @@ class TextBox(game: PkmnGame, text: String, private val autoClose: Boolean = fal
 
     init {
         val font = game.assets.font8
-        val maxChars = (Renderer.W - 24) / font.cellW
-        pages = text.split('\u000C').flatMap { box -> font.wrap(box, maxChars).chunked(2) }.ifEmpty { listOf(listOf("")) }
+        val maxWidth = Renderer.W - 24
+        pages = text.split('\u000C').flatMap { box -> font.wrap(box, maxWidth).chunked(2) }.ifEmpty { listOf(listOf("")) }
     }
 
     private val charsPerSecond: Float get() = when (game.options.textSpeed) { 0 -> 30f; 1 -> 60f; 2 -> 120f; else -> 10000f }
@@ -116,7 +116,7 @@ open class Menu(
     override fun onBack(): Boolean { if (onCancel != null) { pop(); onCancel.invoke() }; return true }
 
     override fun draw(r: Renderer) {
-        prompt?.let { TextBox.drawBox(r, r.assets.font8.wrap(it, 29).take(2), 999, false) }
+        prompt?.let { TextBox.drawBox(r, r.assets.font8.wrap(it, Renderer.W - 24).take(2), 999, false) }
         r.onPanel {
             val h = visible * 16 + 16
             r.window(x, y, width, h)
@@ -124,7 +124,9 @@ open class Menu(
                 val idx = scroll + i
                 if (idx >= items.size) break
                 val c = if (idx in disabled) Palette.GREY else r.ink
-                r.text(items[idx], x + 18, y + 10 + i * 16, c)
+                // "label\tvalue": the value is set against the right edge
+            r.text(items[idx].substringBefore('\t'), x + 18, y + 10 + i * 16, c)
+            if ('\t' in items[idx]) r.textRight(items[idx].substringAfter('\t'), x + width - 16, y + 10 + i * 16, c)
                 if (idx == cursor) r.cursor(x + 8, y + 10 + i * 16)
             }
             if (scroll > 0) r.text("▲", x + width - 14, y + 4)

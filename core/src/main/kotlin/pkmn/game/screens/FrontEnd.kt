@@ -37,7 +37,7 @@ class LoadingScreen(game: PkmnGame) : Screen(game) {
             return
         }
         val dots = ".".repeat(((t * 3).toInt() % 4))
-        r.text("Loading$dots", 96, 104, Palette.WHITE)
+        r.text("Loading$dots", (Renderer.W - r.textWidth("Loading...")) / 2, 104, Palette.WHITE)
     }
 }
 
@@ -91,12 +91,12 @@ class TitleScreen(game: PkmnGame) : Screen(game) {
         val logo = r.assets.ui("title_logo")
         if (logo != null) r.draw(logo, (Renderer.W - logo.regionWidth) / 2, 24)
         else {
-            r.text("POKéMON", 100, 32, Palette.RED)
-            r.text("CRYSTALLINE", 84, 48, Palette.BLUE)
+            r.text("POKéMON", (Renderer.W - r.textWidth("POKéMON")) / 2, 32, Palette.RED)
+            r.text("CRYSTALLINE", (Renderer.W - r.textWidth("CRYSTALLINE")) / 2, 48, Palette.BLUE)
         }
         // Blinking crystal sparkle.
         if ((t * 2).toInt() % 2 == 0) r.text("★", 200, 30, Palette.EXP_BLUE)
-        if (!menuOpen && (t * 2).toInt() % 2 == 0) r.text("PRESS START", 84, 150)
+        if (!menuOpen && (t * 2).toInt() % 2 == 0) r.text("PRESS START", (Renderer.W - r.textWidth("PRESS START")) / 2, 150)
         r.text("Fan game. Pokémon (c) Nintendo, Creatures,", 4, 196, Palette.GREY, small = true)
         r.text("GAME FREAK. Not affiliated or endorsed.", 4, 206, Palette.GREY, small = true)
     }

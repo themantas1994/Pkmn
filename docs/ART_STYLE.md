@@ -490,12 +490,17 @@ highlight/shadow ramp for skin and role colour and a grey for white, lit from th
 
 ## Fonts: `assets/fonts/pixel8.*`, `pixel6.*`
 
-These are 8×8 and 6×8 monospace sheets, 16 columns, in the order given by the
-`chars` string in the json. They cover ASCII 32-126 plus `é É ♂ ♀ … ’ “ ” × ▶ ▼ ★ ♪`
-and the ligatures **U+E000 = "PK"** and **U+E001 = "MN"**. Capitals use rows
-0-5, lowercase x-height is rows 2-5 and descenders use row 6, so no glyph is
-taller than 7 px. `pixel8.png` uses dark ink (#181818); `pixel8_white.png` is
-white and meant to be tinted when drawn. `pixel6` is for long move names.
+Both are 16-column sheets in the order given by the `chars` string in the json. They cover ASCII 32-126 plus
+`é É ♂ ♀ … ’ “ ” × ▶ ▼ ★ ♪`, the ligatures **U+E000 = "PK"** and **U+E001 = "MN"**, and the figure space U+2007 (blank,
+as wide as a digit, for padding numbers). Dark sheets use #181818; `*_white.png` is white and tinted when drawn.
+
+* `pixel8` is the main **proportional** font: 8×10 cells, advance per character in `widths`, caps in rows 0-7, lowercase
+  x-height rows 2-7, descenders rows 8-9, drawn 1 px above the y asked for. Digits are tabular (6 px). It is derived in
+  `art/font.py` (`tall_glyph`) from the hand-drawn 7-row glyphs; a few letters are redrawn (`TALL_DRAWN`). No character
+  advances more than the 8 px of the old monospace cell.
+* `pixel6` is the 6×8 monospace small font (caps rows 0-5, descenders row 6), for help text, stats and long names.
+
+Lay text out with `textWidth` / `textRight` and wrap by pixels (`PixelFont.wrap`); never pad with spaces to make columns.
 
 ## Region map: Tessera (`ui/region_map.png` + `region_map.json`)
 

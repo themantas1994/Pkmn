@@ -26,22 +26,10 @@ object PokedexPage {
         r.onPanel {
             r.window(0, 116, Renderer.W, 108)
             if (!caught) { r.text("Catch it to learn more!", 12, 130); return@onPanel }
-            val lines = wrap(text?.text ?: "", 30).take(6)
+            val lines = r.assets.font8.wrap(text?.text ?: "", Renderer.W - 24).take(6)
             if (lines.isEmpty()) r.text("No data.", 12, 128)
             lines.forEachIndexed { i, l -> r.text(l, 12, 126 + i * 14) }
         }
-    }
-
-    fun wrap(s: String, width: Int): List<String> {
-        val out = ArrayList<String>()
-        var line = StringBuilder()
-        for (w in s.split(' ').filter { it.isNotEmpty() }) {
-            if (line.isNotEmpty() && line.length + 1 + w.length > width) { out += line.toString(); line = StringBuilder() }
-            if (line.isNotEmpty()) line.append(' ')
-            line.append(w)
-        }
-        if (line.isNotEmpty()) out += line.toString()
-        return out
     }
 }
 

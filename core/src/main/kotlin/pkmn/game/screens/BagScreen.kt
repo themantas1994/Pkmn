@@ -193,7 +193,7 @@ class BagScreen(
                         r.draw(ballIcon, 20, y - 4)
                         r.text(ctx.itemName(id).uppercase().take(18), 40, y)
                     } else r.text(ctx.itemName(id).uppercase().take(20), 20, y)
-                    if (dex.itemOrNull(id)?.category != ItemCategory.KEY && !id.startsWith("tm:")) r.text("×${qty.toString().padStart(3)}", 204, y)
+                    if (dex.itemOrNull(id)?.category != ItemCategory.KEY && !id.startsWith("tm:")) r.text("×${qty.toString().padStart(3, '\u2007')}", 204, y)
                 }
                 if (idx == cursor) r.cursor(10, y)
             }
@@ -204,7 +204,7 @@ class BagScreen(
                 sel.startsWith("tm:") -> dex.moveOrNull(sel.removePrefix("tm:"))?.shortDesc ?: ""
                 else -> dex.itemOrNull(sel)?.shortDesc ?: ""
             }
-            r.assets.font6.wrap(desc, 40).take(3).forEachIndexed { i, l -> r.text(l, 10, 178 + i * 12, small = true) }
+            r.assets.font6.wrap(desc, 240).take(3).forEachIndexed { i, l -> r.text(l, 10, 178 + i * 12, small = true) }
         }
     }
 }

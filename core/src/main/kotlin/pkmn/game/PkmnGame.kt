@@ -307,7 +307,7 @@ class PkmnGame(val platform: Platform, private val audioFactory: (() -> GameAudi
         // draw with y-up: reuse glyph regions directly
         var cx = 0f
         batch.setColor(1f, 1f, 1f, 0.7f)
-        for (ch in txt) { glyphOf(ch)?.let { batch.draw(it, cx, -8f) }; cx += 8f }
+        for (ch in txt) { glyphOf(ch)?.let { batch.draw(it, cx, -10f) }; cx += f.advance(ch) }
         batch.setColor(Color.WHITE)
         batch.transformMatrix = savedTransform
     }
