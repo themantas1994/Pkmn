@@ -106,6 +106,29 @@ opt-ins and uses `flatParts` (row-major indices) for orphaned stamp parts.
 tile occurrences, including each conditional alternative once. Missing names and prefab ids are
 listed separately. `reports/3d-coverage.md` summarises readiness and counts across the world.
 
+### Desktop scene and build timing
+
+Run the test scene under Xvfb from the repository root with a JDK. The test entry point reads
+`scenebench [map ...]` as its first command once the GL thread reaches the overworld, then hands
+the rest of the script to desktop `Automation`. It times a fresh `MapScene` per selected map with
+the kit and map data already loaded. With no arguments it visits all opted-in maps in the campaign
+index. This command is specific to the test entry point. The normal desktop launcher and the
+Android build have no fixture on their classpaths.
+
+```sh
+./gradlew :desktop:installDist
+(
+  cd assets
+  f=../tools/src/test/resources/gfx3d
+  xvfb-run -a -s "-screen 0 1024x768x24" java -cp "../desktop/build/install/desktop/lib/*:$f" \
+    "$f/SceneAutomation.java" "$f/scene.txt" ../build/kit-scene
+)
+```
+
+The first `perf` sample uses the desktop default. The script selects OFF in the options menu for the
+second sample at the same spot, then selects ON and checks the night view and a mixed edge.
+`MapCompiler3dTest` verifies that the fixture JSON matches compilation of `kit_test.map`.
+
 ## Entrances
 
 A warp tile must look like the place it leads to: a house door must not open into a forest, a cave mouth must not open
