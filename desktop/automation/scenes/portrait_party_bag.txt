@@ -1,0 +1,47 @@
+#! args: --portrait
+# Party, bag and summary on the touch panel of an upright phone; every step is a tap on the panel.
+wait 240
+clock 2026-10-15T12:00
+option textSpeed 3
+flag has_pokedex
+party pikachu:20:thunderbolt/quickattack charmander:14:ember bulbasaur:12:vinewhip
+item potion 5
+item antidote 2
+item super-potion 3
+warp fernwick_town 9 8 down
+wait 60
+press START
+wait 20
+press DOWN
+wait 10
+press A
+waittop PartyScreen 60
+wait 20
+shot portrait_party
+touch Charmander
+waittop Menu 60
+wait 8
+shot portrait_party_menu
+touch SUMMARY
+waittop SummaryScreen 60
+wait 8
+touch ▶
+wait 8
+shot portrait_summary
+touch BACK
+waittop PartyScreen 60
+touch BACK
+waittop StartMenu 60
+press DOWN
+wait 10
+press A
+waittop BagScreen 60
+wait 8
+touch ▶
+wait 8
+shot portrait_bag
+touch POTION ×5
+waittop Menu 60
+wait 8
+shot portrait_bag_menu
+quit

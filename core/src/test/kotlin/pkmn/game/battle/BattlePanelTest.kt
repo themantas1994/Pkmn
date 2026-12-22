@@ -74,4 +74,52 @@ class BattlePanelTest {
         t.panelShown = false; input.update(0.016f)
         assertFalse(input.pressed(Button.A))
     }
+
+    @Test
+    fun `party panel offers every member and drops back only when a choice is forced`() {
+        for (n in 1..6) for (back in listOf(true, false)) {
+            val v = BattlePanel.party(List(n) { BattlePanel.Member("MON$it", "L5  9/9", it != 1) }, 0, back)
+            assertSound(v)
+            assertEquals((0 until n).toList(), v.buttons.mapNotNull { it.select })
+            assertEquals(back, v.buttons.any { it.press == Button.B })
+        }
+    }
+
+    @Test
+    fun `bag panel pages through every item and its page buttons only move the cursor`() {
+        for (n in listOf(0, 1, 6, 7, 20)) {
+            val items = List(n) { "ITEM $it" }
+            val seen = HashSet<Int>()
+            var cursor = 0
+            while (true) {
+                val v = BattlePanel.bag("ITEMS", items, cursor)
+                assertSound(v)
+                seen += v.buttons.filter { it.press == Button.A }.mapNotNull { it.select }
+                assertEquals(listOf(Button.LEFT, Button.RIGHT, Button.RIGHT), v.buttons.take(3).map { it.press })
+                assertEquals(1, v.buttons.count { it.press == Button.B })
+                val next = v.buttons.firstOrNull { it.label == "NEXT" } ?: break
+                assertEquals(Button.SELECT, next.press)
+                cursor = next.select!!
+            }
+            assertEquals((0 until n).toSet(), seen, "$n items")
+        }
+        // the bag's own CANCEL entry keeps the last page on screen
+        assertTrue(BattlePanel.bag("ITEMS", List(7) { "I$it" }, 7).buttons.any { it.label == "I6" })
+    }
+
+    @Test
+    fun `summary and menu panels are tappable and menus keep their disabled entries`() {
+        val summary = BattlePanel.summary(1, 4)
+        assertSound(summary)
+        assertEquals(listOf(Button.LEFT, Button.RIGHT, Button.B), summary.buttons.map { it.press })
+        for (n in listOf(2, 10, 13)) {
+            val v = BattlePanel.list(List(n) { "OPTION $it" }, n - 1, setOf(n - 1))
+            assertSound(v)
+            assertEquals(n - 1, v.buttons.last().select)
+            assertFalse(v.buttons.last().enabled)
+        }
+        val moves = BattlePanel.list(listOf("Thunderbolt\tPP 15/15", "CANCEL"), 0, emptySet())
+        assertEquals("Thunderbolt" to "PP 15/15", moves.buttons[0].label to moves.buttons[0].detail)
+        assertNull(moves.buttons[1].detail)
+    }
 }

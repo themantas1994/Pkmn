@@ -34,8 +34,10 @@ so every screen reads one source.
 * Full-screen list screens (Bag, Party, Dex list) get one frame around the list area and one around the description/prompt
   area. No unframed `WINDOW` fill is visible except as background behind frames.
 
-* **Touch panel (upright phones, battles only):** `BattlePanel` replaces the D-pad and buttons while the battle, or a prompt lying directly on it,
-  owns the input. Buttons come from `BattleMenus` and press the same inputs as the keyboard. Bag, party and the forget-a-move list keep the D-pad.
+* **Touch panel (upright phones):** `BattlePanel` replaces the D-pad and buttons for the battle, and for the party, bag and
+  summary screens wherever they are opened, together with the menus, messages and YES/NO prompts lying directly on them.
+  Buttons press the same inputs as the keyboard (party: one per Pokémon; bag: pocket arrows and six items a page; summary:
+  page turns). The forget-a-move list in battle and every other screen keep the D-pad.
 
 ### 2.2 Font
 * `pixel8` (proportional, see ART_STYLE) is the default for all names, labels and menu items.

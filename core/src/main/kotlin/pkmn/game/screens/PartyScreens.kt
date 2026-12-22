@@ -5,6 +5,8 @@ import pkmn.engine.campaign.GameContext
 import pkmn.engine.data.Stat
 import pkmn.engine.mon.MoveSlot
 import pkmn.engine.mon.Pokemon
+import pkmn.game.battle.BattlePanel
+import pkmn.game.input.PanelHost
 import pkmn.game.PkmnGame
 import pkmn.game.gfx.Palette
 import pkmn.game.gfx.Renderer
@@ -82,8 +84,14 @@ class PartyScreen(
     /** The battle side whose Pokémon are listed in [Mode.BATTLE]: 0 except for the guest of a link battle. */
     private val side: Int = 0,
     private val onChoose: (Int?) -> Unit,
-) : Screen(game) {
+) : Screen(game), PanelHost {
     enum class Mode { OVERWORLD, BATTLE, CHOOSE }
+
+    override fun touchPanel() = if (party.isEmpty()) null else BattlePanel.party(party.map { m ->
+        val state = if (m.isFainted) "FNT" else m.status?.label.orEmpty()
+        BattlePanel.Member(m.displayName(dex), "L${m.level}  ${m.hp}/${m.maxHp(dex)} $state".trim(), !m.isFainted)
+    }, cursor, back = !forced)
+    override fun panelSelect(index: Int) { cursor = index }
 
     private var cursor = 0
     private var swapFrom = -1
@@ -240,9 +248,11 @@ class PartyScreen(
 }
 
 /** Pokémon summary: stats, moves, ability, item, nature. LEFT/RIGHT switch pages. */
-class SummaryScreen(game: PkmnGame, private val ctx: GameContext, private val mon: Pokemon) : Screen(game) {
+class SummaryScreen(game: PkmnGame, private val ctx: GameContext, private val mon: Pokemon) : Screen(game), PanelHost {
     private companion object { const val PAGES = 4 }
     private var page = 0
+    override fun touchPanel() = BattlePanel.summary(page, PAGES)
+    override fun panelSelect(index: Int) {}
     private val dex = ctx.dex
     override fun update(dt: Float, input: InputState) {
         if (input.justPressed(Button.LEFT)) page = (page + PAGES - 1) % PAGES
