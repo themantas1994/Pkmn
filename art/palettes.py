@@ -458,3 +458,18 @@ def type_ramp(type_hex):
 
 if __name__ == "__main__":
     print(len(TILE), "tile palettes;", len(ROLE), "role colours")
+
+
+# Extended 16-slot palette: slots 0-3 are the character's 4 palette roles, 4-8 are derived shades.
+HI, SH = 0.28, 0.30
+EXT = {"W_sh": 4, "S_hi": 5, "S_sh": 6, "P_hi": 7, "P_sh": 8}
+
+
+def _mix(c, to, f):
+    return tuple(int(round((a + (b - a) * f) / 8)) * 8 for a, b in zip(c, to))
+
+
+def ext_palette(pal):
+    """4 role colours -> 9 colours: highlight / shadow ramps for skin and role colour, grey shade for white."""
+    w, s, pr, k = [tuple(c[:3]) for c in pal]
+    return [w, s, pr, k, _mix(w, k, 0.22), _mix(s, w, HI), _mix(s, k, SH), _mix(pr, w, HI), _mix(pr, k, SH)]

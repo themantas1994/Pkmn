@@ -150,6 +150,10 @@ class Assets(private val importedDir: File?, private val dex: Dex?) {
 
     fun trainerPortrait(id: String?): TextureRegion? = id?.let { region("gfx/trainers/$it.png") }
 
+    /** The full-body battle sprite of a trainer: the standing and the throwing frame of a 128x96 sheet, or null. */
+    fun trainerBattle(id: String?): Pair<TextureRegion, TextureRegion>? = id?.let { texture("gfx/trainers/${it}_full.png", quiet = true) }
+        ?.let { TextureRegion(it, 0, 0, it.width / 2, it.height) to TextureRegion(it, it.width / 2, 0, it.width / 2, it.height) }
+
     fun ui(name: String): TextureRegion? = region("gfx/ui/$name.png")
 
     /**

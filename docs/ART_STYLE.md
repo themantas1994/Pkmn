@@ -502,6 +502,14 @@ as wide as a digit, for padding numbers). Dark sheets use #181818; `*_white.png`
 
 Lay text out with `textWidth` / `textRight` and wrap by pixels (`PixelFont.wrap`); never pad with spaces to make columns.
 
+## DS-era characters (2026-12-22)
+
+* Overworld sheets keep their cell sizes; each frame is shaded from the upper left with the extended ramps (highlight and
+  shadow for skin and role colour, grey for white), so a sprite uses up to 9 colours.
+* `trainers/<id>_full.png` (128x96) is the battle sprite: a standing and a throwing 64x96 frame, the portrait's head on a
+  drawn body. The 64x64 bust stays for the card, the intro and menus.
+* PNGs with at most 256 colours are written indexed (`pixlib.save_png`), still with stored deflate blocks.
+
 ## DS 3D kit: `assets/gfx/kit3d/`
 
 The 3D world has no separate textures or models: `core/gfx3d` builds it from the metatile art (see WORLD_FORMAT.md, "3D

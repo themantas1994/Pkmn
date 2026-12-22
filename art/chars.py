@@ -24,7 +24,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pixlib  # noqa: E402
 from pixlib import chargrid  # noqa: E402
-from palettes import ROLE, SKIN, SKIN_TAN, spr  # noqa: E402
+from palettes import EXT, ROLE, SKIN, SKIN_TAN, ext_palette, spr  # noqa: E402
 
 K, W, S, P = 3, 0, 1, 2
 FIXED = {"k": K, "w": W, "s": S}
@@ -698,7 +698,7 @@ def render_sheet(rows, pal):
     img = Image.new("RGBA", (cw * 3, ch * len(rows)), (0, 0, 0, 0))
     for r, fr_row in enumerate(rows):
         for c, fr in enumerate(fr_row):
-            img.paste(pixlib.to_rgba(fr, pal), (c * cw, r * ch))
+            img.paste(pixlib.to_rgba(shade_frame(fr), ext_palette(pal)), (c * cw, r * ch))
     return img
 
 
@@ -851,6 +851,27 @@ def surf_frames(spec):
 
 
 RUN_IDS = ("player_m", "player_f")
+
+
+def shade_frame(fr):
+    """Light from the upper left on a frame of palette indices: flanks and undersides away from the light take the
+    shadow tone, edges toward it the highlight."""
+    out = fr.copy()
+    h, w = fr.shape
+
+    def empty(y, x):
+        return not (0 <= y < h and 0 <= x < w) or fr[y, x] in (-1, K)
+
+    for y in range(h):
+        for x in range(w):
+            c = fr[y, x]
+            if c not in (W, S, P):
+                continue
+            if empty(y, x + 1) and not empty(y, x - 1):
+                out[y, x] = {W: EXT["W_sh"], S: EXT["S_sh"], P: EXT["P_sh"]}[c]
+            elif c != W and empty(y - 1, x) and empty(y, x - 1) is False and not empty(y + 1, x):
+                out[y, x] = {S: EXT["S_hi"], P: EXT["P_hi"]}[c]
+    return out
 
 
 def build():
