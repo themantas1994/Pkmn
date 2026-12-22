@@ -691,6 +691,7 @@ class MapCompilerTool(private val root: File,
                 "movetutor" -> if (a[0] !in tutors) errors.add("$loc: unknown tutor '${a[0]}'")
                 "giveitem", "takeitem" -> if (dex.itemOrNull(toId(a[0])) == null) errors.add("$loc: unknown item '${a[0]}'")
                 "givemon", "wildbattle", "giveegg" -> if (dex.speciesOrNull(toId(a[0])) == null) errors.add("$loc: unknown species '${a[0]}'")
+                "portrait" -> if (a[0] != "off" && dex.speciesOrNull(toId(a[0])) == null) errors.add("$loc: unknown species '${a[0]}'")
                 "tm" -> if (dex.moveOrNull(toId(a[0])) == null) errors.add("$loc: unknown move '${a[0]}'")
                 "call" -> if (a[0] !in scripts) errors.add("$loc: unknown script '${a[0]}'")
             }

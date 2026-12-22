@@ -28,6 +28,7 @@ This needs `xvfb-run`. CI runs it in the `visual` job (it installs Xvfb), so a v
 | `daynight.txt` | `town_morning`, `town_day`, `town_evening`, `town_night` |
 | `event.txt` | `event_wednesday_night`, `event_thursday_night`, `event_intro`, `event_battle` |
 | `entrances.txt` | `entrance_forest`, `entrance_mine_cave`, `entrance_ruins`, `entrance_tower`, `entrance_house`, `item_before`, `item_after` |
+| `trainer_spotted.txt` | `trainer_spotted` (the "!" balloon when a trainer sees you) |
 
 Automation commands are documented in `desktop/src/main/kotlin/pkmn/desktop/DesktopLauncher.kt`:
 - `wait`, `press`, `mash`, `goto`, `log`, `perf`, `shot`, `quit`

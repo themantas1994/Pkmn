@@ -1,0 +1,12 @@
+# A trainer spots the player: the "!" balloon over their head.
+wait 240
+clock 2026-10-15T12:00
+option textSpeed 3
+party pikachu:20:thunderbolt
+badges 8
+warp route1 7 8 up
+wait 180
+press UP 16
+wait 4
+shot trainer_spotted
+quit

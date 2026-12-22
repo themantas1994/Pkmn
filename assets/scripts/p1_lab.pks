@@ -93,8 +93,10 @@ script lab_ball_grass
   if flag got_starter
     say "That's the Professor's last Pokémon."
   else
+    portrait chikorita
     cry chikorita
     ask "PROF. LINDEN: Chikorita, the Leaf Pokémon. Will you take it?"
+    portrait off
     if result yes
       givemon chikorita 5
       if result yes
@@ -115,8 +117,10 @@ script lab_ball_fire
   if flag got_starter
     say "That's the Professor's last Pokémon."
   else
+    portrait cyndaquil
     cry cyndaquil
     ask "PROF. LINDEN: Cyndaquil, the Fire Mouse Pokémon. Will you take it?"
+    portrait off
     if result yes
       givemon cyndaquil 5
       if result yes
@@ -137,8 +141,10 @@ script lab_ball_water
   if flag got_starter
     say "That's the Professor's last Pokémon."
   else
+    portrait totodile
     cry totodile
     ask "PROF. LINDEN: Totodile, the Big Jaw Pokémon. Will you take it?"
+    portrait off
     if result yes
       givemon totodile 5
       if result yes

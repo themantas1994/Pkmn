@@ -1,5 +1,6 @@
 package pkmn.game.overworld
 
+import pkmn.engine.data.SpeciesData
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.Color
@@ -842,6 +843,9 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
         }
     }
 
+    /** The Pokémon a script is showing in a framed window (the `portrait` command). */
+    var portrait: SpeciesData? = null
+
     fun wait(seconds: Float, then: () -> Unit) { waitTimer = seconds; waitDone = then }
     fun shakeScreen() { shake = 0.5f }
 
@@ -914,6 +918,7 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
             r.frame(4, 4, w, 24)
             r.text(popupText!!, 14, 12)
         }
+        portrait?.let { SpeciesPortrait.draw(r, it) }
         if (fade > 0) r.rect(0f, 0f, Renderer.W.toFloat(), Renderer.H.toFloat(), Color(fadeColor.r, fadeColor.g, fadeColor.b, fade))
         battleIntro?.let { t ->
             if (t < 0.45f) {
@@ -1037,10 +1042,34 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
         val headTop = if (tall) py + TALL_HEAD_TOP else py
         if (a.jumping) r.rect(a.pixelX() - camX + 3, (a.fromY + (a.y - a.fromY) * a.progress) * 16f - camY + 12, 10f, 3f, Color(0f, 0f, 0f, 0.35f))
         r.draw(region, px, py)
-        a.emote?.let {
-            r.frame(px.toInt() - 1 + (region.regionWidth - 16) / 2, headTop.toInt() - 18, 18, 16)
-            r.text(it, px.toInt() + 5 + (region.regionWidth - 16) / 2, headTop.toInt() - 14)
+        a.emote?.let { drawEmote(r, it, px.toInt() + region.regionWidth / 2, headTop.toInt()) }
+    }
+
+    /**
+     * A speech balloon with [emote] centred in it, its tail ending just above ([cx], [headY]). Drawn to size here: the window
+     * frames are nine-slices of 8 px corners, whose inner lines would cover a mark this small.
+     */
+    private fun drawEmote(r: Renderer, emote: String, cx: Int, headY: Int) {
+        val ink = Palette.TEXT
+        val paper = Palette.WHITE
+        val textW = r.textWidth(emote)
+        val w = maxOf(13, textW + 8)
+        val h = 14
+        val x = cx - w / 2
+        val y = headY - h - 3
+        r.rect(x + 1, y, w - 2, h, ink)
+        r.rect(x, y + 1, w, h - 2, ink)
+        r.rect(x + 1, y + 1, w - 2, h - 2, paper)
+        // the tail: three rows narrowing to a point, open into the balloon
+        r.rect(cx - 2, y + h - 1, 5, 1, paper)
+        for (i in 0..2) {
+            r.rect(cx - 2 + i, y + h + i, 5 - 2 * i, 1, ink)
+            if (i < 2) r.rect(cx - 1 + i, y + h + i, 3 - 2 * i, 1, paper)
         }
+        val tx = cx - textW / 2
+        r.text(emote, tx, y + 4, ink)
+        // the "!" again a pixel along: one pixel wide, it is too thin to catch the eye
+        if (emote == "!") r.text(emote, tx + 1, y + 4, ink)
     }
 
     /** A scheduled event Pokémon: its icon sprite, gently bobbing, sparkling in when it appears. */
@@ -1077,9 +1106,7 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
             if (!a.visible) continue
             a.emote?.let {
                 val point = scene.camera.project(a.centreX, scene.actorHeight(a), a.groundZ)
-                val head = point.y.toInt() - 22 - (a.lift * 16).toInt()
-                r.frame(point.x.toInt() - 9, head - 18, 18, 16)
-                r.text(it, point.x.toInt() - 3, head - 14)
+                drawEmote(r, it, point.x.toInt(), point.y.toInt() - 22 - (a.lift * 16).toInt())
             }
         }
         val outdoor = !baseMap.indoor && baseMap.environment != "cave"

@@ -42,11 +42,12 @@ class World3dTest {
 
     private object FakeArt : ArtSource {
         override fun art(tile: String) = Art(0f, 0f, .03125f)
+        override fun colour(hex: String) = art(hex)
         override fun cutout(tile: String, ground: String?) = art(tile) to BooleanArray(256) { it % 16 in 4..11 && it / 16 in 2..13 }
     }
 
     private fun mesh(vararg rows: String, info: MapGraphics = ready): Triple<MapMesher, MapData, FloatArray> {
-        val names = mapOf('.' to "grass", '#' to "wall_in", '~' to "water", 'r' to "rock", 'R' to "roof_m", 'W' to "wall_window")
+        val names = mapOf('.' to "grass", '#' to "wall_in", '~' to "water", 'r' to "rock", 'R' to "roof_m", 'W' to "wall_window", 't' to "table", 'h' to "chair")
         val palette = names.values.toList()
         val map = MapData("m", "M", rows[0].length, rows.size, tilePalette = palette,
             ground = rows.flatMap { row -> row.map { palette.indexOf(names.getValue(it)) } })
@@ -71,6 +72,33 @@ class World3dTest {
         // the object keeps its share of the tile: 14 of 16 rows reach up from the ground
         assertEquals(kit.tiles.getValue("rock").height * 14 / 16, rock.heights().max(), .001f)
         for (i in rock.indices step TileMesh.STRIDE) assertTrue(rock[i] in 0f..2f && rock[i + 2] in 0f..1f)
+    }
+
+    @Test fun chairsAndTablesStandUpAndChairsFaceTheirTable() {
+        val table = kit.tiles.getValue("table").height
+        assertEquals(table, mesh("t.").third.heights().max(), .001f)
+        // two tables side by side are one long one: no legs or faces where they meet
+        assertTrue(mesh("tt").third.size < 2 * mesh("t.").third.size)
+        val seat = kit.tiles.getValue("chair").height
+        /** Where the chair's back is: the tile-local z of its highest points. */
+        fun backZ(vararg rows: String, row: Int): Float {
+            val data = mesh(*rows).third
+            val chair = (data.indices step TileMesh.STRIDE).filter { data[it + 1] > seat + .2f && data[it + 2] in row.toFloat()..row + 1f }
+            return chair.map { data[it + 2] - row }.average().toFloat()
+        }
+        // only a chair back reaches this high here (a table is lower)
+        assertTrue(backZ("t", "h", row = 1) > .5f, "table to the north: the back is on the south side")
+        assertTrue(backZ("h", "t", row = 0) < .5f, "table to the south: the back is on the north side")
+    }
+
+    @Test fun cutOutObjectsGetADarkEdge() {
+        val body = 0xd0a040ff.toInt()
+        val px = IntArray(256) { body }
+        val solid = BooleanArray(256) { it % 16 in 4..11 && it / 16 in 4..11 }
+        val art = Cutout.outline(px, solid)
+        assertEquals(0, art[0], "outside the object stays transparent")
+        assertEquals(body, art[8 * 16 + 8], "the inside is untouched")
+        assertEquals(0x534019ff, art[4 * 16 + 8], "the edge is darkened")
     }
 
     @Test fun buildingsGetAPitchedRoofAndGlowingWindows() {

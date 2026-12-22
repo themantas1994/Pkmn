@@ -27,6 +27,8 @@ sealed class ScriptRequest {
     data class Music(val id: String?) : ScriptRequest() { override val blocking = false }
     data class Sfx(val id: String) : ScriptRequest() { override val blocking = false }
     data class Cry(val species: String) : ScriptRequest()
+    /** Shows a framed picture of [species] over the overworld until the next one; null closes it. */
+    data class Portrait(val species: String?) : ScriptRequest() { override val blocking = false }
     data class Fade(val out: Boolean) : ScriptRequest()
     data class SetVisible(val npc: String, val visible: Boolean) : ScriptRequest() { override val blocking = false }
     data class Emote(val target: String, val emote: String) : ScriptRequest()
@@ -187,6 +189,7 @@ class ScriptVM(private val ctx: GameContext, script: CompiledScript, private val
             "restoremusic" -> ScriptRequest.Music(null)
             "sfx" -> ScriptRequest.Sfx(a[0])
             "cry" -> ScriptRequest.Cry(toId(a[0]))
+            "portrait" -> ScriptRequest.Portrait(if (a[0] == "off") null else toId(a[0]).also { ctx.dex.species(it) })
             "fadeout" -> ScriptRequest.Fade(true)
             "fadein" -> ScriptRequest.Fade(false)
             "show" -> ScriptRequest.SetVisible(a[0], true)

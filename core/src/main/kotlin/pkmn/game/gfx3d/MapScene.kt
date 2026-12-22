@@ -48,6 +48,7 @@ private class KitAtlas(private val assets: Assets, kit: Kit) : ArtSource, Dispos
                     cutout(name, ground)
             }
         }
+        for (hex in kit.colours.values) colour(hex)
         texture = managedTexture(pixmap, retained).also { it.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest) }
     }
 
@@ -62,12 +63,18 @@ private class KitAtlas(private val assets: Assets, kit: Kit) : ArtSource, Dispos
 
     override fun art(tile: String): Art = slots.getOrPut(tile) { put(assets.tilePixels(tile)) to null }.first
 
+    override fun colour(hex: String): Art =
+        slots.getOrPut("#$hex") { put(IntArray(cell * cell) { (hex.toLong(16) shl 8 or 255).toInt() }) to null }.first
+
     override fun cutout(tile: String, ground: String?): Pair<Art, BooleanArray> {
         val entry = slots.getOrPut("$tile/$ground") {
             val px = assets.tilePixels(tile)
             val solid = Cutout.mask(px, ground?.let { assets.tilePixels(it) })
             // most floors cut an object out the same way: share the slot
-            val art = cuts.getOrPut(solid.asList()) { HashMap() }.getOrPut(tile) { put(IntArray(px.size) { if (solid[it]) px[it] else 0 }) }
+            val art = cuts.getOrPut(solid.asList()) { HashMap() }.getOrPut(tile) {
+                // a lamp's edge is its flame: darkened, it looks unlit
+                put(if (tile.startsWith("lamp")) IntArray(px.size) { if (solid[it]) px[it] else 0 } else Cutout.outline(px, solid))
+            }
             art to solid
         }
         return entry.first to entry.second!!
@@ -229,10 +236,10 @@ internal class MapScene(
 
     private fun piece(x: Int, z: Int) = map.tileAt(x, z).let { kit.tiles[it] ?: kit.tiles[it.substringBefore('@')] }
 
-    /** How high a walker stands on the tile: only ledges, decks and water are off the ground. */
+    /** How high a walker stands on the tile: only ledges, decks and water are off the ground, and what lies on a table. */
     fun height(x: Int, z: Int): Float {
         val p = if (map.inBounds(x, z)) piece(x, z) else null
-        val own = if (p != null && (p.kind == Kind.step || p.kind == Kind.bridge || p.kind == Kind.water)) p.height else 0f
+        val own = if (p != null && p.kind in raised) p.height else 0f
         return own + info.lift(map, x, z)
     }
 
@@ -282,6 +289,7 @@ internal class MapScene(
     }
 
     private companion object {
+        val raised = setOf(Kind.step, Kind.bridge, Kind.water, Kind.table)
         const val APRON = 11
         /** The camera looks north, so it sees further that way. */
         const val APRON_NORTH = 14

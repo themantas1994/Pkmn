@@ -126,6 +126,23 @@ class LabIntroTest {
     }
 
     @Test
+    fun `every starter ball shows its Pokemon before the question and closes it after either answer`() {
+        for ((ball, species) in listOf("lab_ball_grass" to "chikorita", "lab_ball_fire" to "cyndaquil", "lab_ball_water" to "totodile")) {
+            for (answer in listOf(0, 1)) {
+                val ctx = newCtx()
+                play(ctx, "lab_enter")
+                ctx.state.x = 7; ctx.state.y = 4
+                val out = play(ctx, ball, mutableListOf(answer))
+                val shown = out.indexOf(ScriptRequest.Portrait(species))
+                val asked = out.indexOfFirst { it is ScriptRequest.Ask }
+                val closed = out.indexOf(ScriptRequest.Portrait(null))
+                assertTrue(shown in 0 until asked && asked == closed - 1, "$ball answer=$answer: $out")
+                assertEquals(answer == 1, ctx.state.party.size == 1)
+            }
+        }
+    }
+
+    @Test
     fun `an interrupted sequence resumes from its flags after a reload`() {
         // Starter taken but the hand-off never finished (e.g. the app was killed): entering resumes it once.
         val ctx = newCtx()

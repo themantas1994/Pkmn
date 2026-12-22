@@ -386,7 +386,8 @@
     },
     "counter": {
       "kind": "box",
-      "height": 0.6
+      "height": 0.6,
+      "top": "counter_top"
     },
     "pc": {
       "kind": "card",
@@ -398,11 +399,12 @@
       "height": 1.25
     },
     "table": {
-      "kind": "box",
+      "kind": "table",
       "height": 0.5
     },
     "chair": {
-      "kind": "flat"
+      "kind": "chair",
+      "height": 0.3
     },
     "bed_top": {
       "kind": "box",
@@ -483,7 +485,7 @@
     },
     "puzzle_wall": {
       "kind": "block",
-      "height": 0.75
+      "height": 0.5
     },
     "spinner_up": {
       "kind": "flat"
@@ -540,17 +542,15 @@
     },
     "gym_wall_hedge": {
       "kind": "block",
-      "height": 1.0
+      "height": 0.5
     },
     "puzzle_wall_hedge": {
       "kind": "block",
-      "height": 0.75
+      "height": 0.5
     },
     "bush_blossom": {
-      "kind": "card",
-      "height": 0.8,
-      "depth": 0.45,
-      "ground": "grass"
+      "kind": "block",
+      "height": 0.75
     },
     "plant_sprout": {
       "kind": "card",
@@ -567,7 +567,7 @@
     },
     "gym_wall_tide": {
       "kind": "block",
-      "height": 1.0
+      "height": 0.5
     },
     "dock_plank": {
       "kind": "flat"
@@ -585,7 +585,7 @@
     },
     "puzzle_wall_crate": {
       "kind": "block",
-      "height": 0.75
+      "height": 0.5
     },
     "statue_tide": {
       "kind": "card",
@@ -603,7 +603,7 @@
     },
     "gym_wall_spark": {
       "kind": "block",
-      "height": 1.0
+      "height": 0.5
     },
     "machine_generator": {
       "kind": "card",
@@ -617,20 +617,18 @@
     },
     "puzzle_wall_spark": {
       "kind": "block",
-      "height": 0.75
+      "height": 0.5
     },
     "gym_floor_stone": {
       "kind": "flat"
     },
     "gym_wall_stone": {
       "kind": "block",
-      "height": 1.0
+      "height": 0.5
     },
     "rock_ore": {
-      "kind": "card",
-      "height": 0.75,
-      "depth": 0.45,
-      "ground": "cave_floor"
+      "kind": "block",
+      "height": 0.75
     },
     "rock_rubble": {
       "kind": "flat"
@@ -648,7 +646,7 @@
     },
     "puzzle_wall_stone": {
       "kind": "block",
-      "height": 0.75
+      "height": 0.5
     },
     "gym_floor_mist": {
       "kind": "flat"
@@ -661,7 +659,7 @@
     },
     "gym_wall_mist": {
       "kind": "block",
-      "height": 1.0
+      "height": 0.5
     },
     "statue_mist": {
       "kind": "card",
@@ -675,7 +673,7 @@
     },
     "puzzle_wall_mist": {
       "kind": "block",
-      "height": 0.75
+      "height": 0.5
     },
     "gym_floor_ember": {
       "kind": "flat"
@@ -685,7 +683,7 @@
     },
     "gym_wall_ember": {
       "kind": "block",
-      "height": 1.0
+      "height": 0.5
     },
     "lava": {
       "kind": "water",
@@ -697,11 +695,12 @@
     "lamp_brazier": {
       "kind": "card",
       "height": 1.4,
-      "depth": 0.25
+      "depth": 0.25,
+      "ground": "gym_floor_ember"
     },
     "puzzle_wall_ember": {
       "kind": "block",
-      "height": 0.75
+      "height": 0.5
     },
     "gym_floor_frost": {
       "kind": "flat"
@@ -714,7 +713,7 @@
     },
     "gym_wall_frost": {
       "kind": "block",
-      "height": 1.0
+      "height": 0.5
     },
     "pillar_ice": {
       "kind": "card",
@@ -728,7 +727,7 @@
     },
     "puzzle_wall_frost": {
       "kind": "block",
-      "height": 0.75
+      "height": 0.5
     },
     "gym_floor_dusk": {
       "kind": "flat"
@@ -738,7 +737,7 @@
     },
     "gym_wall_dusk": {
       "kind": "block",
-      "height": 1.0
+      "height": 0.5
     },
     "pillar_dusk": {
       "kind": "card",
@@ -757,7 +756,7 @@
     },
     "puzzle_wall_dusk": {
       "kind": "block",
-      "height": 0.75
+      "height": 0.5
     }
   },
   "buildings": {
@@ -777,5 +776,13 @@
     "p3c_shrine": "5x3",
     "p4a_lighthouse": "4x4",
     "p4a_wreck": "5x2"
+  },
+  "colours": {
+    "ink": "201008",
+    "wood": "8c3820",
+    "wood_light": "b05430",
+    "wood_dark": "5c2414",
+    "seat": "28908c",
+    "counter_top": "50709c"
   }
 }
