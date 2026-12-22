@@ -9,7 +9,10 @@ import pkmn.game.input.Button
 import pkmn.game.input.PanelButton
 import pkmn.game.input.PanelView
 
-/** Button layouts of the battle touch panel (pure) and its drawing. Labels and order always come from [BattleMenus] or the caller. */
+/**
+ * Button layouts of the touch panel (pure) and its drawing: the battle's menus, and the party, bag and summary screens with their
+ * menus. Labels and order always come from [BattleMenus] or the caller.
+ */
 object BattlePanel {
     private const val M = 8 // margin and gap
     private const val FULL = PanelView.W - 2 * M
@@ -51,6 +54,59 @@ object BattlePanel {
     fun message(skip: Boolean): PanelView =
         PanelView(if (skip) listOf(PanelButton("SKIP", 176, 136, 72, 48, Button.B)) else emptyList(), hint = "TAP TO CONTINUE", elsewhere = Button.A)
 
+    class Member(val name: String, val detail: String, val fit: Boolean)
+
+    /** Up to six party members in two columns; BACK unless a choice is forced. */
+    fun party(members: List<Member>, cursor: Int, back: Boolean): PanelView {
+        val w = (FULL - M) / 2
+        val buttons = members.mapIndexed { i, m ->
+            PanelButton(m.name, M + (i % 2) * (w + M), M + (i / 2) * 44, w, 36, select = i, detail = m.detail, enabled = m.fit)
+        }
+        return PanelView(buttons + listOfNotNull(if (back) back(144, 40) else null), cursor)
+    }
+
+    private const val BAG_ROWS = 6
+
+    /**
+     * Pocket arrows, a page of six items in two columns, and page buttons when there are more. [cursor] == `items.size` is the bag's
+     * own CANCEL entry, which BACK stands for. A page button only moves the cursor (it presses SELECT, which the bag ignores).
+     */
+    fun bag(pocket: String, items: List<String>, cursor: Int): PanelView {
+        val w = (FULL - M) / 2
+        val first = cursor.coerceIn(0, maxOf(0, items.size - 1)) / BAG_ROWS * BAG_ROWS
+        val buttons = mutableListOf(
+            PanelButton("◀", M, 6, 48, 34, Button.LEFT), PanelButton(pocket, M + 56, 6, FULL - 112, 34, Button.RIGHT),
+            PanelButton("▶", PanelView.W - M - 48, 6, 48, 34, Button.RIGHT))
+        for (i in first until minOf(items.size, first + BAG_ROWS)) {
+            val at = i - first
+            buttons += PanelButton(items[i], M + (at % 2) * (w + M), 44 + (at / 2) * 36, w, 34, select = i)
+        }
+        if (first > 0) buttons += PanelButton("PREV", M, 154, 72, 34, Button.SELECT, select = first - BAG_ROWS)
+        if (first + BAG_ROWS < items.size) buttons += PanelButton("NEXT", M + 80, 154, 72, 34, Button.SELECT, select = first + BAG_ROWS)
+        return PanelView(buttons + back(154, 34), cursor)
+    }
+
+    /** The summary's page turns and BACK. */
+    fun summary(page: Int, pages: Int): PanelView {
+        val w = (FULL - M) / 2
+        return PanelView(listOf(PanelButton("◀", M, M, w, 56, Button.LEFT), PanelButton("▶", M + w + M, M, w, 56, Button.RIGHT), back(144, 40)),
+            hint = "PAGE ${page + 1}/$pages")
+    }
+
+    private const val LIST_ROWS = 10
+
+    /** A menu's entries in two columns, ten at a time (the menus that reach the panel have at most ten). "label\tvalue" shows as two lines. */
+    fun list(labels: List<String>, cursor: Int, disabled: Set<Int>): PanelView {
+        val w = (FULL - M) / 2
+        val first = cursor / LIST_ROWS * LIST_ROWS
+        val buttons = (first until minOf(labels.size, first + LIST_ROWS)).map { i ->
+            val at = i - first
+            PanelButton(labels[i].substringBefore('\t'), M + (at % 2) * (w + M), M + (at / 2) * 36, w, 34, select = i,
+                detail = labels[i].substringAfter('\t', "").ifEmpty { null }, enabled = i !in disabled)
+        }
+        return PanelView(buttons, cursor)
+    }
+
     private fun back(y: Int, h: Int) = PanelButton("BACK", 176, y, 72, h, Button.B)
 
     // ------------------------------------------------------------------ drawing
@@ -79,6 +135,11 @@ object BattlePanel {
         val big = b.h > 60 && ramp == null && r.textWidth(b.label) * 2 <= b.w - 12
         val tw = r.textWidth(b.label, small) * if (big) 2 else 1
         val tx = b.x + (b.w - tw) / 2
+        if (ramp == null && b.detail != null) {
+            r.text(b.label, tx, b.y + b.h / 2 - 11, ink, small)
+            r.text(b.detail, b.x + (b.w - r.textWidth(b.detail, true)) / 2, b.y + b.h / 2 + 4, ink, true)
+            return
+        }
         if (ramp == null) { text(r, b.label, tx, b.y + b.h / 2 - if (big) 8 else 4, ink, small, if (big) 2f else 1f); return }
         r.text(b.label, tx, b.y + 13, ink, small)
         typeIcon(r, b.type)?.let { r.draw(it, b.x + 10, b.y + 32) }

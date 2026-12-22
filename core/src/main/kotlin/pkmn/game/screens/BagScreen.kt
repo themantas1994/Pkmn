@@ -7,6 +7,8 @@ import pkmn.engine.campaign.GameContext
 import pkmn.engine.data.BagPocket
 import pkmn.engine.data.ItemCategory
 import pkmn.engine.mon.MoveSlot
+import pkmn.game.battle.BattlePanel
+import pkmn.game.input.PanelHost
 import pkmn.game.PkmnGame
 import pkmn.game.gfx.Palette
 import pkmn.game.gfx.Renderer
@@ -15,6 +17,8 @@ import pkmn.game.input.InputState
 import pkmn.game.overworld.OverworldScreen
 import pkmn.game.ui.Menu
 import pkmn.game.ui.say
+
+private val POCKET_NAMES = listOf("ITEMS", "MEDICINE", "BALLS", "BERRIES", "TMs", "KEY ITEMS")
 
 /**
  * The bag, organised in pockets. Modes: OVERWORLD (use/give/toss), BATTLE (usable battle items and balls),
@@ -27,8 +31,13 @@ class BagScreen(
     private val battle: Battle?,
     private val ow: OverworldScreen? = null,
     private val onPick: (String?, Int?, Int) -> Unit,
-) : Screen(game) {
+) : Screen(game), PanelHost {
     enum class Mode { OVERWORLD, BATTLE, GIVE }
+
+    override fun touchPanel() = BattlePanel.bag(POCKET_NAMES[pocket], items().map { (id, qty) ->
+        ctx.itemName(id).uppercase().take(14) + if (dex.itemOrNull(id)?.category != ItemCategory.KEY && !id.startsWith("tm:")) " ×$qty" else ""
+    }, cursor)
+    override fun panelSelect(index: Int) { cursor = index }
 
     private val pockets = listOf(BagPocket.ITEMS, BagPocket.MEDICINE, BagPocket.BALLS, BagPocket.BERRIES, BagPocket.TMS, BagPocket.KEY)
     private var pocket = if (mode == Mode.BATTLE) 1 else 0
@@ -79,7 +88,7 @@ class BagScreen(
             else BagItemEffects.ppTarget(dex, slots, i) == null
         }
         if (disabled.size == slots.size) { game.say("It won't have any effect."); return }
-        val labels = slots.map { "${dex.move(it.id).name.take(17)} PP ${it.pp}/${it.maxPp(dex)}" }
+        val labels = slots.map { "${dex.move(it.id).name.take(17)}\tPP ${it.pp}/${it.maxPp(dex)}" }
         push(Menu(game, labels, 8, 40, 240, onCancel = {}, disabled = disabled,
             cursor = slots.indices.first { it !in disabled }, onSelect = then).apply { prompt = "Which move?" })
     }
@@ -175,10 +184,9 @@ class BagScreen(
 
     override fun draw(r: Renderer) {
         r.rect(0, 0, Renderer.W, Renderer.H, Palette.WINDOW)
-        val names = listOf("ITEMS", "MEDICINE", "BALLS", "BERRIES", "TMs", "KEY ITEMS")
         r.onPanel {
             r.window(0, 0, Renderer.W, 24)
-            r.text("◀ ${names[pocket]} ▶", 12, 8)
+            r.text("◀ ${POCKET_NAMES[pocket]} ▶", 12, 8)
             val list = items()
             r.window(0, 24, Renderer.W, 144)
             for (i in 0 until 8) {

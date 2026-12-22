@@ -18,7 +18,7 @@ touch PACK
 waittop BagScreen 60
 wait 8
 shot portrait_battle_bag
-press B
+touch BACK
 waitstate menu=ACTION 60
 touch FIGHT
 wait 8

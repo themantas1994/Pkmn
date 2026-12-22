@@ -19,6 +19,7 @@ This needs `xvfb-run`. CI runs it in the `visual` job (it installs Xvfb), so a v
 | `battle_cam_attack.txt` | `battle_cam_attack` (battle camera pushed in, mid-attack) |
 | `battle_moves.txt` | `battle_moves` (move menu) |
 | `portrait_battle.txt` | `portrait_battle_{actions,moves,bag,message}` (touch panel on an upright phone, driven by taps) |
+| `portrait_party_bag.txt` | `portrait_{party,party_menu,summary,bag,bag_menu}` (party, summary and bag on the touch panel) |
 | `portrait_learn_move.txt` | `portrait_learn_{prompt,list,result}` (learning a fifth move on an upright phone) |
 | `battle_wild.txt` | `wild_ui`, `wild_catch_shake` |
 | `capture_flow.txt` | `capture_registered`, `capture_dex_entry`, `capture_nickname_ask`, `capture_name_entry` |

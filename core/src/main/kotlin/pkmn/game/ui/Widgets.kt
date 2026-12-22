@@ -8,7 +8,10 @@ import pkmn.game.gfx.Renderer
 import pkmn.game.input.Button
 import pkmn.game.input.InputState
 import pkmn.game.input.PanelHost
+import pkmn.game.screens.BagScreen
+import pkmn.game.screens.PartyScreen
 import pkmn.game.screens.Screen
+import pkmn.game.screens.SummaryScreen
 
 /**
  * GSC-style dialogue box at the bottom of the screen: typewriter text, two lines per page,
@@ -20,7 +23,7 @@ class TextBox(game: PkmnGame, text: String, private val autoClose: Boolean = fal
               /** Must stay the last parameter: `TextBox(game, "...") { ... }` binds the trailing lambda to it. */
               val onDone: () -> Unit = {}) : Screen(game), PanelHost {
     override val opaque = false
-    override fun touchPanel() = if (overBattle()) BattlePanel.message(skip = false) else null
+    override fun touchPanel() = if (overBattle() || overPanelScreen()) BattlePanel.message(skip = false) else null
     override fun panelSelect(index: Int) {}
     private val pages: List<List<String>>
     private var page = 0
@@ -91,7 +94,10 @@ open class Menu(
     var cursor: Int = 0,
     private val disabled: Set<Int> = emptySet(),
     private val onSelect: (Int) -> Unit,
-) : Screen(game) {
+) : Screen(game), PanelHost {
+    override fun touchPanel() = if (overPanelScreen()) BattlePanel.list(items, cursor, disabled) else null
+    override fun panelSelect(index: Int) { cursor = index }
+
     override val opaque = false
     private var scroll = 0
     /** Optional text drawn in the bottom dialogue box while this menu is open. */
@@ -135,15 +141,19 @@ open class Menu(
     }
 }
 
+/** Party, bag and summary drive the touch panel themselves, so what opens directly on them stays there too. */
+private fun Screen.overPanelScreen() = game.screens().let { s ->
+    s.getOrNull(s.indexOf(this) - 1).let { it is PartyScreen || it is BagScreen || it is SummaryScreen }
+}
+
 /** The battle's own prompts lie directly on it and keep the touch panel; the same boxes over any other screen use the D-pad. */
 private fun Screen.overBattle() = game.screens().let { s -> s.getOrNull(s.indexOf(this) - 1) is BattleScreen }
 
 /** YES/NO box shown above the dialogue box. */
 class YesNo(game: PkmnGame, question: String?, onAnswer: (Boolean) -> Unit) :
-    Menu(game, listOf("YES", "NO"), Renderer.W - 64, Renderer.H - 56 - 48, 56, onCancel = { onAnswer(false) }, onSelect = { onAnswer(it == 0) }), PanelHost {
+    Menu(game, listOf("YES", "NO"), Renderer.W - 64, Renderer.H - 56 - 48, 56, onCancel = { onAnswer(false) }, onSelect = { onAnswer(it == 0) }) {
     init { prompt = question }
-    override fun touchPanel() = if (overBattle()) BattlePanel.yesNo(cursor) else null
-    override fun panelSelect(index: Int) { cursor = index }
+    override fun touchPanel() = if (overBattle() || overPanelScreen()) BattlePanel.yesNo(cursor) else null
 }
 
 /** Shows a message, then a YES/NO prompt. */
