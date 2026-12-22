@@ -9,6 +9,8 @@ import pkmn.game.audio.CryVoice
 import java.io.File
 import pkmn.game.audio.AudioEngine
 import pkmn.game.audio.Sfx
+import pkmn.game.audio.SpeciesCry
+import pkmn.engine.data.SpeciesData
 
 /** Game sound ids that play a one-shot song (file in `audio/music`) instead of a sound effect. */
 object Jingles {
@@ -27,30 +29,39 @@ class SynthAudio : GameAudio {
         "caught" to Sfx.CATCH_SUCCESS, "badge" to Sfx.ITEM_GET, "buy" to Sfx.ITEM_GET,
     )
     private var cries: CryBank? = null
+    private var deferred = ""
     private var sfxVolume = 1f
 
-    override fun configureCries(dirs: List<File>, baseOf: (String) -> String?) {
+    private var speciesOf: (String) -> SpeciesData? = { null }
+
+    override fun configureCries(dirs: List<File>, speciesOf: (String) -> SpeciesData?, baseOf: (String) -> String?) {
+        this.speciesOf = speciesOf
         cries?.dispose()
         cries = CryBank(CryResolver(dirs, baseOf), { f -> GdxCryVoice(Gdx.audio.newSound(Gdx.files.absolute(f.path))) },
             { Gdx.app.log("PkmnCrystalline", it) })
     }
 
+    /** An imported cry file comes first; without one (or if it will not load) the species' own synthesised cry plays. */
     override fun playCry(speciesId: String) {
+        engine.stopCry()
         val bank = cries
-        if (bank == null || engine.muted) { playSfx("cry"); return }
-        // A sound that is still loading (Android SoundPool) is retried from update() instead of being replaced by the blip.
+        if (bank == null || engine.muted) { synthCry(speciesId); return }
+        deferred = speciesId
+        // A sound that is still loading (Android SoundPool) is retried from update() instead of being replaced at once.
         when (bank.playOrDefer(speciesId, sfxVolume * CRY_GAIN, nowMs())) {
-            CryOutcome.FALLBACK -> playSfx("cry")
+            CryOutcome.FALLBACK -> { bank.stop(); synthCry(speciesId) }
             else -> {}
         }
     }
 
-    /** Finishes a deferred cry; if its sound never became ready the generic blip plays instead. */
+    /** Finishes a deferred cry; if its sound never became ready the synthesised one plays instead. */
     override fun update() {
         val bank = cries ?: return
         if (!bank.hasPending) return
-        if (bank.poll(nowMs()) == CryOutcome.FALLBACK) playSfx("cry")
+        if (bank.poll(nowMs()) == CryOutcome.FALLBACK) { bank.stop(); synthCry(deferred) }
     }
+
+    private fun synthCry(speciesId: String) = engine.playCry(SpeciesCry.render(speciesId, speciesOf(speciesId)))
 
     private fun nowMs() = System.nanoTime() / 1_000_000L
 
@@ -74,7 +85,7 @@ class SynthAudio : GameAudio {
     }
 
     override fun setVolumes(music: Float, sfx: Float) { sfxVolume = sfx.coerceIn(0f, 1f); engine.setMusicVolume(music); engine.setSfxVolume(sfx) }
-    override fun pause() { cries?.stop(); engine.pause() }
+    override fun pause() { cries?.stop(); engine.stopCry(); engine.pause() }
     override fun resume() = engine.resume()
     override fun dispose() { cries?.dispose(); cries = null; engine.dispose() }
 

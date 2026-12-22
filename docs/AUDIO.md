@@ -202,12 +202,14 @@ previous track is restored once afterwards (skipped if a script has started othe
 
 ## Species cries
 
-The synthesised effects contain no recorded audio, and public builds still play the generic blip (`cry` is an alias of
-`Sfx.STATUS_INFLICTED`) for every species. In a **personal build** with locally imported official cries
-(`docs/ASSET_IMPORT.md`, "Cries") each species plays its own recording:
+Every species has its own **original, synthesised cry** (`SpeciesCry`), a pure function of the species id and data: a bigger,
+heavier species is lower and longer (0.3-1.2 s), the types choose the voices (pulse duty, wavetable, noise, vibrato) and the id
+chooses the melody. `AudioEngine.playCry` mixes it at the SFX volume, one cry at a time.
+
+In a **personal build** with locally imported official cries (`docs/ASSET_IMPORT.md`, "Cries") the recording comes first:
 
 ```kotlin
-game.audio.playCry("charizardmegax")   // GameAudio API; NoAudio and tests keep the default (the generic blip)
+game.audio.playCry("charizardmegax")   // GameAudio API; NoAudio and tests keep the default (a generic blip)
 ```
 
 * `CryResolver` looks for `<speciesId>.ogg` then `.mp3` in `<importedAssetsDir>/audio/cries` (desktop `assets-local/`, Android
@@ -217,10 +219,10 @@ game.audio.playCry("charizardmegax")   // GameAudio API; NoAudio and tests keep 
   replacement never silences a playing cry), keeps a small LRU of decoded `Sound`s (never evicting the playing or pending one),
   releases them in `dispose`, and stops retrying a file whose load failed twice. Android decodes sounds asynchronously: battles
   prefetch their Pokémon on entry and scheduled-event Pokémon are prefetched when they appear; any other cry (script `cry`,
-  event intro) whose sound is still loading is retried once per frame (`GameAudio.update`) for up to 600 ms before the generic
-  blip plays, so the render thread never blocks. `SynthAudio` plays at `sfx volume * 0.6` (recordings are mastered louder than the chiptune effects), nothing
+  event intro) whose sound is still loading is retried once per frame (`GameAudio.update`) for up to 600 ms before the synthesised
+  cry plays, so the render thread never blocks. `SynthAudio` plays at `sfx volume * 0.6` (recordings are mastered louder than the chiptune effects), nothing
   when muted or when SFX volume is 0, and stops the cry on `pause`.
-* A species without a file falls back to the generic blip. `CryBank.missCount` / `missedSpecies` count those, and the first miss
+* A species without a file plays its synthesised cry. `CryBank.missCount` / `missedSpecies` count those, and the first miss
   per species is logged (`no cry file for '<id>'`). The import coverage report does not count such species as covered.
 * Call sites: `ScriptRequest.Cry` (`ScriptHost`), the event encounter intro (`OverworldScreen`), and the wild appearance and
   send-out in `BattleScreen`.

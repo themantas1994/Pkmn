@@ -176,7 +176,7 @@ class PkmnGame(val platform: Platform, private val audioFactory: (() -> GameAudi
     private fun configureCries() {
         val d = dex ?: return
         val dirs = listOfNotNull(platform.importedAssetsDir?.let { File(it, "audio/cries") })
-        audio.configureCries(dirs) { id -> d.speciesOrNull(id)?.baseSpecies?.let { toId(it) }?.takeIf { it != id } }
+        audio.configureCries(dirs, d::speciesOrNull) { id -> d.speciesOrNull(id)?.baseSpecies?.let { toId(it) }?.takeIf { it != id } }
     }
 
     // ------------------------------------------------------------------ screen stack

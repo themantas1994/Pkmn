@@ -241,7 +241,7 @@ for the person who built it. A public release needs original or openly licensed 
 
 ## Cries (official, local only)
 
-Every species has a real cry in a personal build; public and CI builds keep the original synthesised blip
+Every species has a real cry in a personal build; public and CI builds play each species' original synthesised cry
 (`Sfx.STATUS_INFLICTED` under the id `cry`, see `docs/AUDIO.md`). The cries are (c) Nintendo / Creatures / GAME FREAK, were
 downloaded from [PokeAPI/cries](https://github.com/PokeAPI/cries) for **personal use only**, and are never committed.
 
@@ -277,7 +277,7 @@ has no cry of its own, so it gets no file and the game uses its base species' cr
   `retrieved` and `mapping`, plus the run counts, upstream-missing ids and failures.
 * `assets-local/audio/cries/COVERAGE.json` (not under `reports/`) is computed from the files on disk. Each species in scope
   is in exactly one bucket: `covered` (own file), `fallbackToBase` (form without a file whose base has one), or
-  `failed` / `missingUpstream` / `unmapped` / `missing`, where the game plays the generic blip. Only the first two count as
+  `failed` / `missingUpstream` / `unmapped` / `missing`, where the game plays the synthesised cry. Only the first two count as
   covered (`coveredTotal`). It also lists `duplicateSha256Groups`, species that share byte-identical cries.
 
 Measured on 2026-10-18 for the whole roster (1379 species and forms): 1329 own file, 50 forms using the base cry,
@@ -285,7 +285,7 @@ Measured on 2026-10-18 for the whole roster (1379 species and forms): 1329 own f
 
 Runtime (`GameAudio.playCry(speciesId)`): the file is looked up as `<speciesId>` then the base species in the local
 override directory, played through LibGDX `Sound` at the SFX volume, and a new cry cuts the previous one. A species without a
-file plays the generic blip; the misses are counted and logged once per species. Details in `docs/AUDIO.md`.
+file plays the synthesised cry; the misses are counted and logged once per species. Details in `docs/AUDIO.md`.
 
 Personal APK: `:android:assemblePersonalDebugWithSprites` also runs `:tools:importCriesForApk` (same `-Ppkmn.sprites.only` /
 `-Ppkmn.sprites.offline` scope) and bundles `assets-local/audio/cries/*.ogg|mp3` as `assets/imported/audio/cries/`. It fails
