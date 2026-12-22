@@ -288,6 +288,7 @@ class OptionsScreen(game: PkmnGame, private val onClose: () -> Unit) : Screen(ga
     }
 
     private companion object {
+        const val VISIBLE_ROWS = 16
         const val IMPORT_ROW = 17
         val DISPLAY_MODES = listOf("AUTO", "CRISP", "FILL")
     }
@@ -306,8 +307,10 @@ class OptionsScreen(game: PkmnGame, private val onClose: () -> Unit) : Screen(ga
         r.rect(0, 0, Renderer.W, Renderer.H, Palette.WINDOW)
         r.frame(0, 0, Renderer.W, Renderer.H)
         r.text("OPTIONS", 16, 8)
-        entries.forEachIndexed { i, (label, value) ->
-            val y = 22 + i * (if (entries.size > 17) 11 else 12)
+        val first = (cursor + 1 - VISIBLE_ROWS).coerceAtLeast(0)
+        for (i in first until minOf(entries.size, first + VISIBLE_ROWS)) {
+            val (label, value) = entries[i]
+            val y = 22 + (i - first) * 12
             r.text(label, 20, y)
             r.text(value(), 150, y)
             if (i == cursor) r.cursor(10, y)

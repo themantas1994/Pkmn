@@ -2,12 +2,15 @@ package pkmn.game.gfx3d
 
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.Color
+import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.VertexAttributes.Usage
 import com.badlogic.gdx.graphics.g3d.*
 import com.badlogic.gdx.graphics.g3d.attributes.BlendingAttribute
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute
 import com.badlogic.gdx.graphics.g3d.attributes.FloatAttribute
 import com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute
+import com.badlogic.gdx.graphics.g3d.shaders.DefaultShader
+import com.badlogic.gdx.graphics.g3d.utils.DefaultShaderProvider
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder
 import com.badlogic.gdx.utils.Disposable
 import pkmn.engine.campaign.WorldContent
@@ -21,11 +24,26 @@ import pkmn.game.overworld.Actor
 internal class SceneResources(val assets: Assets) : Disposable {
     val kit = ContentJson.decodeFromString(Kit.serializer(), Gdx.files.internal("gfx/kit3d/kit.json").readString("UTF-8"))
     val model = kit.loadModel()
-    val batch = ModelBatch()
+    // Shading is baked into the kit. Only the time-of-day ambient colour is dynamic.
+    val batch = ModelBatch(DefaultShaderProvider(DefaultShader.Config().apply {
+        numDirectionalLights = 0
+        numPointLights = 0
+        numSpotLights = 0
+    }))
     val billboards = Billboards(assets)
     private val attributes = (Usage.Position or Usage.Normal or Usage.TextureCoordinates).toLong()
-    val floor = ModelBuilder().createRect(
-        0f, 0f, 1f, 1f, 0f, 1f, 1f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, Material(), attributes)
+    // Bake static atlas coordinates into the vertices so ModelCache can share one material.
+    // Animated layers keep unit UVs and move their TextureAttribute instead.
+    private val floors = mutableMapOf<TileGfx, Model>()
+    fun floor(tile: TileGfx) = floors.getOrPut(tile) {
+        val builder = ModelBuilder()
+        builder.begin()
+        val quad = builder.part("tile", GL20.GL_TRIANGLES, attributes, Material())
+        if (tile.frames.size == 1) quad.setUVRange(tile.frames.first())
+        quad.rect(0f, 0f, 1f, 1f, 0f, 1f, 1f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)
+        builder.end()
+    }
+
     val window = ModelBuilder().createRect(
         0f, 0f, 0f, .5f, 0f, 0f, .5f, .5f, 0f, 0f, .5f, 0f, 0f, 0f, 1f,
         Material(ColorAttribute.createDiffuse(1f, .86f, .45f, 1f)), attributes)
@@ -48,7 +66,7 @@ internal class SceneResources(val assets: Assets) : Disposable {
         billboards.dispose()
         batch.dispose()
         window.dispose()
-        floor.dispose()
+        floors.values.forEach { it.dispose() }
         model.dispose()
     }
 }
@@ -79,9 +97,10 @@ internal class MapScene(
         }
         fun layer(tile: TileGfx, x: Int, z: Int, y: Float) {
             val quad = layers.getOrPut(tile) {
-                val diffuse = TextureAttribute.createDiffuse(tile.frames.first())
-                if (tile.frames.size > 1) animations.add(tile to diffuse)
-                ModelInstance(resources.floor).apply {
+                val first = tile.frames.first()
+                val diffuse = if (tile.frames.size == 1) TextureAttribute.createDiffuse(first.texture)
+                    else TextureAttribute.createDiffuse(first).also { animations.add(tile to it) }
+                ModelInstance(resources.floor(tile)).apply {
                     materials.first().set(diffuse, BlendingAttribute(false, 1f), FloatAttribute.createAlphaTest(.5f))
                 }
             }
