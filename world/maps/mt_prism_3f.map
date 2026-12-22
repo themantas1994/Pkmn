@@ -6,6 +6,7 @@ music cave
 environment cave
 region 22 7
 encounters p2_mt_prism_upper
+render3d
 
 layout
 YYYEYYYYYYYYYYYYYYYYYYYY

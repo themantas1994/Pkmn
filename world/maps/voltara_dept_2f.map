@@ -4,6 +4,7 @@ location "Voltara City"
 music mart
 environment indoor
 indoor
+render3d
 
 layout
 ^^^^^^^^^^^^

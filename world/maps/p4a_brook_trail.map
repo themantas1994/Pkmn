@@ -9,6 +9,8 @@ region 8 22
 encounters p4a_brook_trail
 connect west hometown 2
 connect north p4a_brook_falls -1
+render3d
+camera 11 6 8 8 profile=bridge
 
 layout
 TTTTTTTTTTTTTTTT.TTTTTTTTTTTTT

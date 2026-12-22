@@ -4,6 +4,7 @@ location "Quarrytown"
 music pokecenter
 environment indoor
 indoor
+render3d
 
 layout
 ^^^^^^^^^^^

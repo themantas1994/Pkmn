@@ -16,6 +16,7 @@ l circuit_panel
 M machine_generator
 N machine_coil
 end
+render3d
 
 layout
 aaaaaaaaaaaaa

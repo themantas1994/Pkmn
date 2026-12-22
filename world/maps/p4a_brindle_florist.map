@@ -5,6 +5,7 @@ location "Brindle City"
 music hometown
 environment indoor
 indoor
+render3d
 
 layout
 ^^^^^^^^

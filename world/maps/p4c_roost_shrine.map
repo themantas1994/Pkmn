@@ -5,6 +5,7 @@ location "Dragon's Roost"
 music ruins
 environment indoor
 indoor
+render3d
 
 layout
 xxxxxxxxxxx

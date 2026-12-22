@@ -4,6 +4,7 @@ name "Obsidian Grotto"
 location "Ashfall City"
 music cave
 environment cave
+render3d
 
 layout
 YYYYYYYYYYYYYYYY

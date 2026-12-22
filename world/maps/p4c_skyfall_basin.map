@@ -11,6 +11,8 @@ encounters p4c_skyfall_basin
 legend
 * waterfall
 end
+render3d
+camera 10 4 10 8 profile=low_vista
 
 layout
 TTTTTTTTTTTTTMMMMTTTTTTTTTTTTT

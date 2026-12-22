@@ -13,6 +13,7 @@ encounters p4c_wreck_hold
 legend
 a cave_water
 end
+render3d
 
 layout
 ^^^^^^^^^^^^^^^^^^^^^^^^^

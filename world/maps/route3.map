@@ -8,6 +8,7 @@ encounters route3
 connect west brindle_city -2
 connect east route4 6
 connect north p4a_orchard -2
+render3d
 
 layout
 TTTTTTTTTTTT:TTTTTTTTTTTTTTTTTTTTTTTTTTT

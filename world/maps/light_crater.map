@@ -6,6 +6,7 @@ location "Sundial Atoll"
 music ruins
 environment cave
 region 26 26
+render3d
 
 layout
 WWWWWWWWWWWWWWW

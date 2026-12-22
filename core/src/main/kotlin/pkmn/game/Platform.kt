@@ -6,6 +6,8 @@ import java.io.File
 interface Platform {
     val name: String
     val isMobile: Boolean
+    /** Whether the overworld is 3D while the 3D OVERWORLD option is on AUTO. Phones wait for a device check before releases do. */
+    val overworld3dByDefault: Boolean get() = !isMobile
     /** Writable directory for saves and settings. */
     val saveDir: File
     /** Directory holding locally imported, non-redistributable assets (official sprites), or null. */

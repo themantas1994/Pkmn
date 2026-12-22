@@ -12,6 +12,7 @@ connect south p4a_brook_trail 1
 legend
 w waterfall
 end
+render3d
 
 layout
 TTTTTTTTTMMMMMMMMTTTTTTTTT

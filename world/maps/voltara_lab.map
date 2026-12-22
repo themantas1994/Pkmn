@@ -5,6 +5,7 @@ location "Voltara City"
 music intro_professor
 environment indoor
 indoor
+render3d
 
 layout
 ^^^^^^^^^^

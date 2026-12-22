@@ -4,6 +4,7 @@ location "Route 13"
 music town_mountain
 environment indoor
 indoor
+render3d
 
 layout
 ^^^^^^^^

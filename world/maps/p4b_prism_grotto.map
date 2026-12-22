@@ -10,6 +10,7 @@ encounters p4b_prism_grotto
 legend
 a cave_water
 end
+render3d
 
 layout
 YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY

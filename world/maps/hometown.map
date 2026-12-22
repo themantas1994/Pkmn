@@ -9,6 +9,7 @@ encounters hometown
 tags town
 connect north route1 0
 connect east p4a_brook_trail -2
+render3d
 
 layout
 TTTTTTTTT::TTTTTTTTT

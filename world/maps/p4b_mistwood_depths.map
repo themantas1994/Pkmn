@@ -8,6 +8,7 @@ weather fog
 region 20 2
 encounters p4b_mistwood
 connect south p4b_mistwood 2
+render3d
 
 layout
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT

@@ -7,6 +7,7 @@ music cave
 environment cave
 region 3 3
 encounters p4c_rime_hollow
+render3d
 
 layout
 YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY

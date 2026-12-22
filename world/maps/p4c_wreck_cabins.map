@@ -8,6 +8,7 @@ environment cave
 indoor
 region 4 8
 encounters p4c_wreck
+render3d
 
 layout
 ^^^^^^^^^^^^^^^^^^^^^^^^

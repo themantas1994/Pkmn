@@ -9,6 +9,7 @@ indoor
 legend
 A stairs_up
 end
+render3d
 
 layout
 xxxxxxxxxxxxxxx

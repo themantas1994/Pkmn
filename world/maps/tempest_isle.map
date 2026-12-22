@@ -9,6 +9,7 @@ weather rain
 region 28 19
 encounters p3c_tempest_isle
 connect south coral_route17 0
+render3d
 
 layout
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

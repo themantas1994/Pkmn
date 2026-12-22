@@ -8,6 +8,7 @@ environment grass
 weather fog
 region 9 0
 encounters p4c_roost_trail
+render3d
 
 layout
 MMMMMMMMMMMEMMMMMMMMMMMM

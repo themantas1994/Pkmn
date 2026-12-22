@@ -15,6 +15,7 @@ s gym_floor_sprout_stones
 P plant_sprout
 G statue_sprout
 end
+render3d
 
 layout
 ^^^^^^^^^^^^^^

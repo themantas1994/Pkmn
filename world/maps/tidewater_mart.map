@@ -4,6 +4,7 @@ location "Port Tidewater"
 music mart
 environment indoor
 indoor
+render3d
 
 layout
 ^^^^^^^^^^

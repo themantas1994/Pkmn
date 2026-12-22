@@ -8,6 +8,7 @@ weather sand
 region 9 4
 encounters p4b_ashen_trail
 connect east ashfall_city 0
+render3d
 
 layout
 MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM

@@ -8,6 +8,7 @@ fly 14 7
 tags town
 connect south route2 4
 connect east route3 2
+render3d
 
 layout
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT

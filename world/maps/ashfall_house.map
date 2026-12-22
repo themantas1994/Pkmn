@@ -4,6 +4,7 @@ location "Ashfall City"
 music town_mountain
 environment indoor
 indoor
+render3d
 
 layout
 ^^^^^^^^

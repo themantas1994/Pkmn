@@ -5,6 +5,7 @@ music cave
 environment cave
 region 14 11
 encounters cobblecrest_1f
+render3d
 
 layout
 WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW

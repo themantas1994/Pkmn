@@ -20,6 +20,7 @@ U stairs_in_up
 R rug_mat
 D stairs_in_down
 end
+render3d
 
 layout
 @@@@@@@@@@@@@@@@@

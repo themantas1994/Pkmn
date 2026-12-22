@@ -5,6 +5,7 @@ music cave
 environment cave
 region 11 7
 encounters p3a_crystal_cavern
+render3d
 
 layout
 YYYYYYYYYYYYYYYYYYYYYYYYYYYY

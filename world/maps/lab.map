@@ -5,6 +5,7 @@ music intro_professor
 environment indoor
 indoor
 onenter lab_enter
+render3d
 
 layout
 ^^^^^^^^^^

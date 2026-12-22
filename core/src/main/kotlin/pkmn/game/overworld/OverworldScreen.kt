@@ -339,7 +339,7 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
                     player.progress = 0f; player.tilesPerSecond = speed(running); player.stepParity = !player.stepParity
                     if (fromMap == baseMap.id) player.teleport(r.x, r.y)
                 }
-                if (edgeFade(graphics[fromMap], graphics[r.map], game.options, game.platform.isMobile))
+                if (edgeFade(graphics[fromMap], graphics[r.map], game.options, !game.platform.overworld3dByDefault))
                     fadeOut { transfer(); fadeIn {} }
                 else transfer()
             }
@@ -874,7 +874,7 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
         r.rect(0, 0, Renderer.W, Renderer.H, if (outdoor) Color.valueOf("306830") else Palette.BLACK)
         val light = if (outdoor) ctx.lightTint().let { Color(it.r, it.g, it.b, 1f) } else Color.WHITE
         val night = outdoor && ctx.lightPhase() == LightPhase.NIGHT
-        val scene = if (graphics[map.id].enabled(game.options, game.platform.isMobile)) {
+        val scene = if (graphics[map.id].enabled(game.options, !game.platform.overworld3dByDefault)) {
             draw3d(r, light, night, shakeX)
         } else {
             r.assets.releaseMapScene()
@@ -937,6 +937,7 @@ class OverworldScreen(game: PkmnGame, val ctx: GameContext) : Screen(game), Auto
         try {
             val resources = r.assets.world3d
             val scene = resources.sceneFor(map, content, graphics)
+            scene.aim(player.x, player.y, game.options.reduceMotion, frameDt)
             scene.camera.follow(player.centreX, scene.actorHeight(player), player.groundZ, frameDt, shakeX)
             frameDt = 0f
             scene.draw(game.timeMs, light, night)

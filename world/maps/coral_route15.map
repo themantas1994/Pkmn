@@ -10,6 +10,7 @@ encounters p3c_route15
 connect north coral_town 0
 connect south eclipse_atoll 0
 connect east coral_route16 0
+render3d
 
 layout
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

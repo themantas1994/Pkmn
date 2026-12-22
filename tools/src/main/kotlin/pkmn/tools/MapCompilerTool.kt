@@ -1,5 +1,6 @@
 package pkmn.tools
 
+import kotlinx.serialization.json.float
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -173,16 +174,52 @@ class MapCompilerTool(private val root: File,
     internal data class Coverage(val render3d: Boolean, val mapped: Int, val total: Int,
                                  val missing: List<String>, val missingPrefabs: List<String>, val orphanParts: Int)
 
+    @Serializable
+    internal data class Zone(val x: Int, val y: Int, val w: Int, val h: Int, val pitch: Float, val fov: Float, val yaw: Float)
+
     internal data class CompiledMap(val map: MapData, val buildings: List<Placement>, val coverage: Coverage,
-                                    val flatParts: List<Int>) {
+                                    val flatParts: List<Int>, val heights: List<Int> = emptyList(), val cameras: List<Zone> = emptyList()) {
         fun encode(json: Json): String = buildJsonObject {
             json.encodeToJsonElement(MapData.serializer(), map).jsonObject.forEach { (key, value) -> put(key, value) }
             if (buildings.isNotEmpty()) put("buildings", json.encodeToJsonElement(ListSerializer(Placement.serializer()), buildings))
             if (coverage.render3d) {
                 put("render3d", true)
                 if (flatParts.isNotEmpty()) put("flatParts", JsonArray(flatParts.map { JsonPrimitive(it) }))
+                if (heights.isNotEmpty()) put("heights", JsonArray(heights.map { JsonPrimitive(it) }))
+                if (cameras.isNotEmpty()) put("cameras", json.encodeToJsonElement(ListSerializer(Zone.serializer()), cameras))
             }
         }.toString()
+    }
+
+    /** world/camera.json: the named showcase angles that `camera` lines refer to. */
+    private val cameraProfiles by lazy {
+        Json.parseToJsonElement(File(root, "world/camera.json").readText()).jsonObject.getValue("profiles").jsonObject.mapValues { (name, value) ->
+            val o = value.jsonObject
+            fun f(key: String, range: ClosedFloatingPointRange<Float>): Float {
+                val v = o.getValue(key).jsonPrimitive.float
+                if (v !in range) errors.add("camera.json: $name $key=$v is outside ${range.start}..${range.endInclusive}")
+                return v
+            }
+            Triple(f("pitch", 40f..65f), f("fov", 15f..30f), f("yaw", -20f..20f))
+        }
+    }
+
+    /** Heights are levels of half a tile, for the 3D view only: a walker may step one level, more only by stairs or a ledge. */
+    private fun checkHeights(map: MapData, rows: List<String>): List<Int> {
+        if (rows.isEmpty()) return emptyList()
+        if (rows.size != map.height || rows.any { it.length > map.width }) throw CompileError("heights must be ${map.width}x${map.height}", 0)
+        val levels = IntArray(map.width * map.height) { i ->
+            val c = rows[i / map.width].getOrElse(i % map.width) { '.' }
+            if (c == '.' || c == ' ') 0 else c.digitToIntOrNull() ?: throw CompileError("heights: '$c' is not a level 0-9", 0)
+        }
+        fun open(x: Int, y: Int) = map.tileAt(x, y).let { !TileRules.isSolid(TileRules.behavior(it)) }
+        fun joins(x: Int, y: Int) = map.tileAt(x, y).let { it.startsWith("stairs") || it.startsWith("ledge") }
+        for (y in 0 until map.height) for (x in 0 until map.width) for ((nx, ny) in listOf(x + 1 to y, x to y + 1)) {
+            if (!map.inBounds(nx, ny) || !open(x, y) || !open(nx, ny) || joins(x, y) || joins(nx, ny)) continue
+            if (kotlin.math.abs(levels[y * map.width + x] - levels[ny * map.width + nx]) > 1)
+                errors.add("${map.id}: heights step more than one level between $x,$y and $nx,$ny without stairs or a ledge")
+        }
+        return levels.toList()
     }
 
     private val kit by lazy {
@@ -240,6 +277,8 @@ class MapCompilerTool(private val root: File,
         var environment = "plain"
         var weather: String? = null
         var render3d = false
+        val heightRows = ArrayList<String>()
+        val zones = ArrayList<Zone>()
         var indoor = false
         var dark = false
         var regionX = -1; var regionY = -1
@@ -281,6 +320,18 @@ class MapCompilerTool(private val root: File,
                     render3d = true
                 }
                 "indoor" -> indoor = true
+                "heights" -> {
+                    while (i < lines.size) {
+                        val l = lines[i].trimEnd(); i++
+                        if (l.trim() == "end") break
+                        heightRows.add(l.trim())
+                    }
+                }
+                "camera" -> {
+                    val profile = kv(t)["profile"] ?: throw CompileError("camera needs profile=", n)
+                    val (pitch, fov, yaw) = cameraProfiles[profile] ?: throw CompileError("unknown camera profile '$profile' (world/camera.json)", n)
+                    zones.add(Zone(t[1].toInt(), t[2].toInt(), t[3].toInt(), t[4].toInt(), pitch, fov, yaw))
+                }
                 "dark" -> dark = true
                 "region" -> { regionX = t[1].toInt(); regionY = t[2].toInt() }
                 "fly" -> { flyX = t[1].toInt(); flyY = t[2].toInt() }
@@ -392,7 +443,10 @@ class MapCompilerTool(private val root: File,
         val map = MapData(id, name, width, height, "world", palette, ground, emptyList(), music, environment, weather, indoor, dark,
             regionX, regionY, location.ifEmpty { name }, flyX, flyY, connections, warps, npcs, signs, items, triggers, obstacles,
             flagTiles, encounters, onEnter, tags, zoneClass)
+        for (z in zones) if (z.x < 0 || z.y < 0 || z.w < 1 || z.h < 1 || z.x + z.w > width || z.y + z.h > height)
+            errors.add("${map.id}: camera zone ${z.x},${z.y} ${z.w}x${z.h} is outside the map")
         return compileGraphics(map, render3d, stamps.map { Placement(it.prefab.name, it.x, it.y) }, claimed)
+            .copy(heights = checkHeights(map, heightRows), cameras = zones)
     }
 
     // ------------------------------------------------------------------ trainers

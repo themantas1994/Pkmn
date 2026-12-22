@@ -18,6 +18,7 @@ Z puzzle_wall_mist
 z puzzle_switch
 R rug_mat
 end
+render3d
 
 layout
 @@@@@@@@@@@@@@@

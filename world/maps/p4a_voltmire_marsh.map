@@ -8,6 +8,7 @@ environment grass
 region 18 20
 encounters p4a_voltmire_marsh
 connect north route6 -10
+render3d
 
 layout
 TTTTTTTTTTTTTTTTTTTTTTTT..TTTT

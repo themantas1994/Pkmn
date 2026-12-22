@@ -9,6 +9,7 @@ region 20 3
 encounters p4b_mistwood
 connect south seraphine_town 1
 connect north p4b_mistwood_depths -2
+render3d
 
 layout
 TTTTTTTTTT::TTTTTTTTTTTTTTTTTTTTTT

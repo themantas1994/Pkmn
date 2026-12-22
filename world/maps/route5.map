@@ -9,6 +9,7 @@ encounters p2_route5
 connect north port_tidewater -5
 connect south lumen_village -2
 connect east p4a_seabreeze_cove 15
+render3d
 
 layout
 TTTTTTTTT::TTTTTTTTT

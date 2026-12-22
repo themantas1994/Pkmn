@@ -11,6 +11,7 @@ encounters p4a_cobblecrest_b2f
 legend
 ~ cave_water
 end
+render3d
 
 layout
 WWWWWWWWWWWWWWWWWWWWWWWWWWWW

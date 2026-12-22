@@ -5,6 +5,7 @@ location "Solar Ridge"
 music city_night
 environment building
 indoor
+render3d
 
 layout
 ^^^^^^^^^^^^

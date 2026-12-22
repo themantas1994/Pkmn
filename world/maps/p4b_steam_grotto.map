@@ -10,6 +10,7 @@ encounters p4b_steam_grotto
 legend
 a cave_water
 end
+render3d
 
 layout
 YYYYYYYYYYYYYYYYYYYYYYYYYYYYYY

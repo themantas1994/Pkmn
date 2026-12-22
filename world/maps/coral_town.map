@@ -13,6 +13,8 @@ connect north coral_route17 0
 connect east coral_route14 0
 connect south coral_route15 0
 connect west cinder_isle 0
+render3d
+camera 6 19 12 5 profile=bridge
 
 layout
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

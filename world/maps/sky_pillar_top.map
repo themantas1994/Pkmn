@@ -5,6 +5,7 @@ location "Pillar Isle"
 music ruins
 environment plain
 class tower
+render3d
 
 layout
 xxxxxxxxxxxxxxx

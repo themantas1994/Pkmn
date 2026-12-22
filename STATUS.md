@@ -27,7 +27,7 @@ Every number in this document was produced by the commands listed next to it. No
 | Link play | Battles and trades between two devices on the local network, no server: host discovery with the typed code as fallback, a Link attendant in every Pokémon Center, rule presets (levels as they are, flat 50, 3 VS 3), a 20 s reconnect for a lost battle link, a link record on the trainer card. Trades are one party Pokémon for one, held items travel, journaled in the save so a lost link, a restart or a killed process never corrupts a save or settles an interrupted trade on one side ([docs/LINK.md](docs/LINK.md)). Not yet run on real devices: [docs/LINK-HARDWARE-CHECKLIST.md](docs/LINK-HARDWARE-CHECKLIST.md) |
 | Capture | Scarlet/Violet formula in 1/4096 steps (badge penalty, critical captures, all balls); low-level bonus on Casual only. Pokédex entry on first registration; nickname offer for every Pokémon obtained ([docs/CAPTURE.md](docs/CAPTURE.md)) |
 | Mechanics | Natures (incl. Mints), IVs, EVs and the stat formula verified; every core mechanic classified in [docs/MECHANICS.md](docs/MECHANICS.md) |
-| Tests | all passing (counts: `./gradlew :tools:statusCounts` after the test run); CI runs them on every push. 70 reproducible visual-regression screenshots of the real desktop game (`tools/visual/run_scenes.sh`, 2026-12-22) |
+| Tests | all passing (counts: `./gradlew :tools:statusCounts` after the test run); CI runs them on every push. 76 reproducible visual-regression screenshots of the real desktop game (`tools/visual/run_scenes.sh`, 2026-12-22) |
 | Learnsets and moves | Every species/form audited (`:tools:auditLearnsets`: 0 errors) and every move executed in battle (`MoveExecutionTest`: 0 unsupported); see [docs/LEARNSETS.md](docs/LEARNSETS.md), [reports/moves-audit.md](reports/moves-audit.md) |
 | Playtime | Content-derived estimate: 14.2 h critical path, 25.5 h with optional content, plus 4.5 h post-game. Below the ~30 h-to-the-E4 target; see [docs/PLAYTIME.md](docs/PLAYTIME.md) |
 
@@ -103,7 +103,7 @@ See [docs/BUILD.md](docs/BUILD.md) for full build, test, signing and install ins
 
 ## Tests
 
-`./gradlew :engine:test :core:test :tools:test`, all passing (552 + 234 + 211, `./gradlew :tools:statusCounts` after a full test run on 2026-12-22 with the art venv built, skipped: only ChipSynthBenchmarkTest in core, as in CI; 525 + 160 + 152 with link play phase 5; 494 + 154 + 152 with link play trades; 173 + 45 + 78 before link play; 148 + 44 + 78 before badge obedience; 106 + 44 + 40 before the mechanics update). GitHub Actions (`.github/workflows/ci.yml`) runs the content gates, checks that generated assets and reports are committed, checks that the numbers quoted here match the build outputs (`:tools:checkStatus`), runs the tests and builds the debug APK and release bundle on every push.
+`./gradlew :engine:test :core:test :tools:test`, all passing (552 + 239 + 213, `./gradlew :tools:statusCounts` after a full test run on 2026-12-22 with the art venv built, skipped: only ChipSynthBenchmarkTest in core, as in CI; 525 + 160 + 152 with link play phase 5; 494 + 154 + 152 with link play trades; 173 + 45 + 78 before link play; 148 + 44 + 78 before badge obedience; 106 + 44 + 40 before the mechanics update). GitHub Actions (`.github/workflows/ci.yml`) runs the content gates, checks that generated assets and reports are committed, checks that the numbers quoted here match the build outputs (`:tools:checkStatus`), runs the tests and builds the debug APK and release bundle on every push.
 
 **Engine:**
 - **Battle core:** damage formula against hand-computed values, immunities, abilities, items, status, hazards, protection, choice lock, experience.
@@ -179,7 +179,7 @@ From `./gradlew :tools:validateContent`; details in [reports/COVERAGE.md](report
 
 **World:** `./gradlew :tools:compileMaps` reports the world size (also `:tools:statusCounts`); 0 errors, 0 warnings. It validates every reference, tile name, sprite, shop and move-tutor list.
 
-**Overworld rendering.** `./gradlew :tools:compileMaps` reports [0 of 225 maps enabled](reports/3d-coverage.md). Only the [desktop test scene](docs/WORLD_FORMAT.md#desktop-scene-and-build-timing) opts in. It exercises the original CC0 kit, a mixed edge and the AUTO/OFF/ON setting, with `scenebench` for scene construction and `perf` for frame times.
+**Overworld rendering.** `./gradlew :tools:compileMaps` reports [225 of 225 maps in 3D](reports/3d-coverage.md). The geometry is built at runtime from each tile's own art ([format](docs/WORLD_FORMAT.md#3d-rendering-and-compiled-placements)), with six camera zones. 3D is on by default on desktop and in Android debug builds; Android release builds start in 2D. One 600-frame desktop sample on software GL: p95 2.84 ms (`perf`).
 
 **Progression:** `./gradlew :tools:checkProgression` reports 0 errors and 0 warnings. It uses the strict reach model (ice slides, solid guard NPCs, flag tiles, script conditions on badges and flags, and step triggers that turn the player back stay closed until their script lets the player through). It checks these things, each covered by fixture-world tests that make it fail:
 - Every gym can be reached with the badges earned before it. A field move counts once its badge is earned (God Bidoof performs it).
@@ -247,7 +247,7 @@ The model is a content sum, not a measurement of real players. It assumes a typi
 
 ## Known issues and limitations
 
-- The opt-in 3D overworld has only run on desktop. Android defaults to 2D pending device checks of frame time, scene build time, touch controls and resume after context loss.
+- The 3D overworld has only run on desktop. Android release builds default to 2D pending device checks of frame time, scene build time, touch controls and resume after context loss.
 - **Android is untested on hardware or an emulator.** Touch layout, audio latency, the lifecycle (pause/resume autosave, clock refresh on resume) and gamepad mapping have not been verified on a device.
 - **The trainer-battle ×1.5 EXP bonus is unverified for Gen VII+.** No primary source was reachable, so the formula is unchanged (see docs/FIDELITY.md).
 - **No idle animations for standing NPCs.** Gold/Silver/Crystal has none either. Event Pokémon bob.

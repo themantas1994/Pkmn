@@ -6,6 +6,7 @@ music league_hall
 environment indoor
 indoor
 tags powerspot league
+render3d
 
 layout
 ^^^^^^^^^^^

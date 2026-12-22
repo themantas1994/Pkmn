@@ -9,6 +9,7 @@ encounters p2_route6
 connect west lumen_village 5
 connect east voltara_city -6
 connect south p4a_voltmire_marsh 10
+render3d
 
 layout
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT

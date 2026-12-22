@@ -9,6 +9,7 @@ class building
 indoor
 onenter p3c_league_enter
 tags powerspot gym
+render3d
 
 layout
 @@@@@@@@@@@@@@@

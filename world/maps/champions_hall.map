@@ -8,6 +8,8 @@ environment building
 class building
 indoor
 tags gym powerspot
+render3d
+camera 0 0 15 15 profile=hall
 
 layout
 @@@@@@@U@@@@@@@

@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "low_vista": { "pitch": 45, "fov": 24, "yaw": 0 },
+    "bridge": { "pitch": 46, "fov": 22, "yaw": 16 },
+    "avenue": { "pitch": 48, "fov": 24, "yaw": -12 },
+    "shrine": { "pitch": 44, "fov": 22, "yaw": 0 },
+    "hall": { "pitch": 62, "fov": 18, "yaw": 0 }
+  }
+}

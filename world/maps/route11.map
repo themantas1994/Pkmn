@@ -6,6 +6,7 @@ environment water
 region 5 7
 encounters p3a_route11
 connect north frostmere_town -6
+render3d
 
 layout
 TTTT::TTTTTTTTTTTTTTTTTTTTTMMMMMMMMM

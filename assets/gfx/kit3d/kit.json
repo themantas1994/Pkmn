@@ -1,9 +1,15 @@
 {
   "tiles": {
+    "void": {
+      "kind": "flat"
+    },
     "grass": {
       "kind": "flat"
     },
     "grass_alt": {
+      "kind": "flat"
+    },
+    "tall_grass": {
       "kind": "flat"
     },
     "flowers": {
@@ -12,25 +18,40 @@
     "path": {
       "kind": "flat"
     },
-    "tall_grass": {
+    "path_edge_n": {
+      "kind": "flat"
+    },
+    "path_edge_s": {
+      "kind": "flat"
+    },
+    "path_edge_e": {
+      "kind": "flat"
+    },
+    "path_edge_w": {
+      "kind": "flat"
+    },
+    "path_corner_ne": {
+      "kind": "flat"
+    },
+    "path_corner_nw": {
+      "kind": "flat"
+    },
+    "path_corner_se": {
+      "kind": "flat"
+    },
+    "path_corner_sw": {
       "kind": "flat"
     },
     "sand": {
       "kind": "flat"
     },
-    "mountain_wall": {
-      "kind": "block",
-      "model": "stone",
-      "height": 1
+    "town_floor": {
+      "kind": "flat"
     },
     "tree": {
-      "kind": "prop",
-      "model": "sapling",
-      "ground": "grass"
-    },
-    "tree_bottom": {
-      "kind": "prop",
-      "model": "sapling",
+      "kind": "card",
+      "height": 1.6,
+      "depth": 0.5,
       "ground": "grass"
     },
     "tree_top": {
@@ -40,19 +61,153 @@
       "dy": 1,
       "ground": "grass"
     },
+    "tree_bottom": {
+      "kind": "card",
+      "height": 1.6,
+      "depth": 0.5,
+      "ground": "grass"
+    },
+    "bush": {
+      "kind": "card",
+      "height": 0.8,
+      "depth": 0.45,
+      "ground": "grass"
+    },
+    "cut_tree": {
+      "kind": "card",
+      "height": 1.6,
+      "depth": 0.5,
+      "ground": "grass"
+    },
+    "rock": {
+      "kind": "card",
+      "height": 0.75,
+      "depth": 0.45,
+      "ground": "grass"
+    },
+    "boulder": {
+      "kind": "card",
+      "height": 0.75,
+      "depth": 0.45,
+      "ground": "grass"
+    },
     "ledge_s": {
       "kind": "step",
-      "model": "ledge",
-      "height": 0.5
-    },
-    "bridge_h": {
-      "kind": "bridge",
-      "model": "deck",
       "height": 0.25
+    },
+    "ledge_e": {
+      "kind": "step",
+      "height": 0.25
+    },
+    "ledge_w": {
+      "kind": "step",
+      "height": 0.25
+    },
+    "fence_h": {
+      "kind": "card",
+      "height": 0.8,
+      "depth": 0.15,
+      "ground": "grass"
+    },
+    "fence_v": {
+      "kind": "box",
+      "height": 0.55,
+      "width": 0.2,
+      "ground": "grass"
+    },
+    "sign": {
+      "kind": "card",
+      "height": 1.25,
+      "depth": 0.08,
+      "ground": "grass"
     },
     "water": {
       "kind": "water",
       "height": -0.25
+    },
+    "water_n": {
+      "kind": "water",
+      "height": -0.25
+    },
+    "water_s": {
+      "kind": "water",
+      "height": -0.25
+    },
+    "water_e": {
+      "kind": "water",
+      "height": -0.25
+    },
+    "water_w": {
+      "kind": "water",
+      "height": -0.25
+    },
+    "water_ne": {
+      "kind": "water",
+      "height": -0.25
+    },
+    "water_nw": {
+      "kind": "water",
+      "height": -0.25
+    },
+    "water_se": {
+      "kind": "water",
+      "height": -0.25
+    },
+    "water_sw": {
+      "kind": "water",
+      "height": -0.25
+    },
+    "water_ine": {
+      "kind": "water",
+      "height": -0.25
+    },
+    "water_inw": {
+      "kind": "water",
+      "height": -0.25
+    },
+    "water_ise": {
+      "kind": "water",
+      "height": -0.25
+    },
+    "water_isw": {
+      "kind": "water",
+      "height": -0.25
+    },
+    "waterfall": {
+      "kind": "flat"
+    },
+    "bridge_h": {
+      "kind": "bridge",
+      "height": 0.25
+    },
+    "bridge_v": {
+      "kind": "bridge",
+      "height": 0.25
+    },
+    "stairs_up": {
+      "kind": "flat"
+    },
+    "stairs_down": {
+      "kind": "flat"
+    },
+    "cave_entrance": {
+      "kind": "gate",
+      "height": 1.5
+    },
+    "mountain_wall": {
+      "kind": "block",
+      "height": 1.0,
+      "top": "mountain_top"
+    },
+    "mountain_top": {
+      "kind": "block",
+      "height": 1.0
+    },
+    "snow": {
+      "kind": "flat"
+    },
+    "ice": {
+      "kind": "flat"
     },
     "roof_l": {
       "kind": "part"
@@ -63,7 +218,94 @@
     "roof_r": {
       "kind": "part"
     },
+    "roof_l_top": {
+      "kind": "part"
+    },
+    "roof_m_top": {
+      "kind": "part"
+    },
+    "roof_r_top": {
+      "kind": "part"
+    },
+    "roof2_l": {
+      "kind": "part"
+    },
+    "roof2_m": {
+      "kind": "part"
+    },
+    "roof2_r": {
+      "kind": "part"
+    },
+    "roof2_l_top": {
+      "kind": "part"
+    },
+    "roof2_m_top": {
+      "kind": "part"
+    },
+    "roof2_r_top": {
+      "kind": "part"
+    },
+    "center_roof_l": {
+      "kind": "part"
+    },
+    "center_roof_m": {
+      "kind": "part"
+    },
+    "center_roof_r": {
+      "kind": "part"
+    },
+    "center_roof_l_top": {
+      "kind": "part"
+    },
+    "center_roof_m_top": {
+      "kind": "part"
+    },
+    "center_roof_r_top": {
+      "kind": "part"
+    },
+    "mart_roof_l": {
+      "kind": "part"
+    },
+    "mart_roof_m": {
+      "kind": "part"
+    },
+    "mart_roof_r": {
+      "kind": "part"
+    },
+    "mart_roof_l_top": {
+      "kind": "part"
+    },
+    "mart_roof_m_top": {
+      "kind": "part"
+    },
+    "mart_roof_r_top": {
+      "kind": "part"
+    },
+    "gym_roof_l": {
+      "kind": "part"
+    },
+    "gym_roof_m": {
+      "kind": "part"
+    },
+    "gym_roof_r": {
+      "kind": "part"
+    },
+    "gym_roof_l_top": {
+      "kind": "part"
+    },
+    "gym_roof_m_top": {
+      "kind": "part"
+    },
+    "gym_roof_r_top": {
+      "kind": "part"
+    },
     "wall_l": {
+      "kind": "part"
+    },
+    "wall_m": {
+      "kind": "part"
+    },
+    "wall_r": {
       "kind": "part"
     },
     "wall_window": {
@@ -72,26 +314,468 @@
     "door": {
       "kind": "part"
     },
-    "wall_r": {
+    "center_sign": {
       "kind": "part"
+    },
+    "center_wall_l": {
+      "kind": "part"
+    },
+    "center_wall_m": {
+      "kind": "part"
+    },
+    "center_wall_r": {
+      "kind": "part"
+    },
+    "center_door": {
+      "kind": "part"
+    },
+    "mart_sign": {
+      "kind": "part"
+    },
+    "mart_wall_l": {
+      "kind": "part"
+    },
+    "mart_wall_m": {
+      "kind": "part"
+    },
+    "mart_wall_r": {
+      "kind": "part"
+    },
+    "mart_door": {
+      "kind": "part"
+    },
+    "gym_sign": {
+      "kind": "part"
+    },
+    "gym_wall_l": {
+      "kind": "part"
+    },
+    "gym_wall_m": {
+      "kind": "part"
+    },
+    "gym_wall_r": {
+      "kind": "part"
+    },
+    "gym_window": {
+      "kind": "part"
+    },
+    "gym_door": {
+      "kind": "part"
+    },
+    "floor_wood": {
+      "kind": "flat"
+    },
+    "floor_tile": {
+      "kind": "flat"
+    },
+    "floor_carpet": {
+      "kind": "flat"
+    },
+    "wall_in": {
+      "kind": "block",
+      "height": 1.0,
+      "top": "wall_in_top"
+    },
+    "wall_in_top": {
+      "kind": "block",
+      "height": 1.0
+    },
+    "window_in": {
+      "kind": "block",
+      "height": 1.0
+    },
+    "counter": {
+      "kind": "box",
+      "height": 0.6
+    },
+    "pc": {
+      "kind": "card",
+      "height": 0.95,
+      "depth": 0.3
+    },
+    "bookshelf": {
+      "kind": "box",
+      "height": 1.25
+    },
+    "table": {
+      "kind": "box",
+      "height": 0.5
+    },
+    "chair": {
+      "kind": "flat"
+    },
+    "bed_top": {
+      "kind": "box",
+      "height": 0.35
+    },
+    "bed_bottom": {
+      "kind": "box",
+      "height": 0.35
+    },
+    "plant": {
+      "kind": "card",
+      "height": 1.0,
+      "depth": 0.35
+    },
+    "tv": {
+      "kind": "card",
+      "height": 0.95,
+      "depth": 0.3
+    },
+    "rug_l": {
+      "kind": "flat"
+    },
+    "rug_r": {
+      "kind": "flat"
+    },
+    "rug_mat": {
+      "kind": "flat"
+    },
+    "stairs_in_up": {
+      "kind": "flat"
+    },
+    "stairs_in_down": {
+      "kind": "flat"
+    },
+    "healing_machine": {
+      "kind": "box",
+      "height": 0.8
+    },
+    "mart_shelf": {
+      "kind": "box",
+      "height": 1.0
+    },
+    "cave_floor": {
+      "kind": "flat"
+    },
+    "cave_wall": {
+      "kind": "block",
+      "height": 1.0,
+      "top": "cave_wall_top"
+    },
+    "cave_wall_top": {
+      "kind": "block",
+      "height": 1.0
+    },
+    "cave_rock": {
+      "kind": "card",
+      "height": 0.75,
+      "depth": 0.45,
+      "ground": "cave_floor"
+    },
+    "cave_ladder": {
+      "kind": "flat"
+    },
+    "cave_water": {
+      "kind": "water",
+      "height": -0.25
+    },
+    "gym_floor": {
+      "kind": "flat"
+    },
+    "gym_statue": {
+      "kind": "card",
+      "height": 1.4,
+      "depth": 0.35
+    },
+    "puzzle_switch": {
+      "kind": "flat"
+    },
+    "puzzle_wall": {
+      "kind": "block",
+      "height": 0.75
+    },
+    "spinner_up": {
+      "kind": "flat"
+    },
+    "spinner_down": {
+      "kind": "flat"
+    },
+    "spinner_left": {
+      "kind": "flat"
+    },
+    "spinner_right": {
+      "kind": "flat"
+    },
+    "ruins_floor": {
+      "kind": "flat"
+    },
+    "ruins_wall": {
+      "kind": "block",
+      "height": 1.0,
+      "top": "ruins_floor"
+    },
+    "league_floor": {
+      "kind": "flat"
+    },
+    "dark_floor": {
+      "kind": "flat"
+    },
+    "forest_entrance": {
+      "kind": "gate",
+      "height": 1.5
+    },
+    "ruins_entrance": {
+      "kind": "gate",
+      "height": 1.5
+    },
+    "mine_entrance": {
+      "kind": "gate",
+      "height": 1.5
+    },
+    "tower_door": {
+      "kind": "part"
+    },
+    "gate_door": {
+      "kind": "part"
+    },
+    "building_door": {
+      "kind": "part"
+    },
+    "gym_floor_sprout": {
+      "kind": "flat"
+    },
+    "gym_floor_sprout_stones": {
+      "kind": "flat"
+    },
+    "gym_wall_hedge": {
+      "kind": "block",
+      "height": 1.0
+    },
+    "puzzle_wall_hedge": {
+      "kind": "block",
+      "height": 0.75
+    },
+    "bush_blossom": {
+      "kind": "card",
+      "height": 0.8,
+      "depth": 0.45,
+      "ground": "grass"
+    },
+    "plant_sprout": {
+      "kind": "card",
+      "height": 1.0,
+      "depth": 0.35
+    },
+    "statue_sprout": {
+      "kind": "card",
+      "height": 1.4,
+      "depth": 0.35
+    },
+    "gym_floor_tide": {
+      "kind": "flat"
+    },
+    "gym_wall_tide": {
+      "kind": "block",
+      "height": 1.0
+    },
+    "dock_plank": {
+      "kind": "flat"
+    },
+    "dock_plank_v": {
+      "kind": "flat"
+    },
+    "float_platform": {
+      "kind": "flat"
+    },
+    "pillar_mooring": {
+      "kind": "card",
+      "height": 1.7,
+      "depth": 0.4
+    },
+    "puzzle_wall_crate": {
+      "kind": "block",
+      "height": 0.75
+    },
+    "statue_tide": {
+      "kind": "card",
+      "height": 1.4,
+      "depth": 0.35
+    },
+    "gym_floor_spark": {
+      "kind": "flat"
+    },
+    "circuit_panel": {
+      "kind": "flat"
+    },
+    "circuit_cable": {
+      "kind": "flat"
+    },
+    "gym_wall_spark": {
+      "kind": "block",
+      "height": 1.0
+    },
+    "machine_generator": {
+      "kind": "card",
+      "height": 0.95,
+      "depth": 0.3
+    },
+    "machine_coil": {
+      "kind": "card",
+      "height": 0.95,
+      "depth": 0.3
+    },
+    "puzzle_wall_spark": {
+      "kind": "block",
+      "height": 0.75
+    },
+    "gym_floor_stone": {
+      "kind": "flat"
+    },
+    "gym_wall_stone": {
+      "kind": "block",
+      "height": 1.0
+    },
+    "rock_ore": {
+      "kind": "card",
+      "height": 0.75,
+      "depth": 0.45,
+      "ground": "cave_floor"
+    },
+    "rock_rubble": {
+      "kind": "flat"
+    },
+    "rail_h": {
+      "kind": "flat"
+    },
+    "rail_v": {
+      "kind": "flat"
+    },
+    "lamp_mine": {
+      "kind": "card",
+      "height": 1.4,
+      "depth": 0.25
+    },
+    "puzzle_wall_stone": {
+      "kind": "block",
+      "height": 0.75
+    },
+    "gym_floor_mist": {
+      "kind": "flat"
+    },
+    "gym_floor_mist_deep": {
+      "kind": "flat"
+    },
+    "gym_floor_mist_path": {
+      "kind": "flat"
+    },
+    "gym_wall_mist": {
+      "kind": "block",
+      "height": 1.0
+    },
+    "statue_mist": {
+      "kind": "card",
+      "height": 1.4,
+      "depth": 0.35
+    },
+    "plant_mist": {
+      "kind": "card",
+      "height": 1.0,
+      "depth": 0.35
+    },
+    "puzzle_wall_mist": {
+      "kind": "block",
+      "height": 0.75
+    },
+    "gym_floor_ember": {
+      "kind": "flat"
+    },
+    "gym_floor_ember_hot": {
+      "kind": "flat"
+    },
+    "gym_wall_ember": {
+      "kind": "block",
+      "height": 1.0
+    },
+    "lava": {
+      "kind": "water",
+      "height": -0.25
+    },
+    "gym_floor_ember_crust": {
+      "kind": "flat"
+    },
+    "lamp_brazier": {
+      "kind": "card",
+      "height": 1.4,
+      "depth": 0.25
+    },
+    "puzzle_wall_ember": {
+      "kind": "block",
+      "height": 0.75
+    },
+    "gym_floor_frost": {
+      "kind": "flat"
+    },
+    "gym_floor_frost_cracked": {
+      "kind": "flat"
+    },
+    "gym_floor_frost_snow": {
+      "kind": "flat"
+    },
+    "gym_wall_frost": {
+      "kind": "block",
+      "height": 1.0
+    },
+    "pillar_ice": {
+      "kind": "card",
+      "height": 1.7,
+      "depth": 0.4
+    },
+    "statue_frost": {
+      "kind": "card",
+      "height": 1.4,
+      "depth": 0.35
+    },
+    "puzzle_wall_frost": {
+      "kind": "block",
+      "height": 0.75
+    },
+    "gym_floor_dusk": {
+      "kind": "flat"
+    },
+    "gym_floor_dusk_rune": {
+      "kind": "flat"
+    },
+    "gym_wall_dusk": {
+      "kind": "block",
+      "height": 1.0
+    },
+    "pillar_dusk": {
+      "kind": "card",
+      "height": 1.7,
+      "depth": 0.4
+    },
+    "statue_dragon": {
+      "kind": "card",
+      "height": 1.4,
+      "depth": 0.35
+    },
+    "lamp_dusk": {
+      "kind": "card",
+      "height": 1.4,
+      "depth": 0.25
+    },
+    "puzzle_wall_dusk": {
+      "kind": "block",
+      "height": 0.75
     }
   },
   "buildings": {
-    "house": "shell_4x3",
-    "house_blue": "shell_4x3",
-    "lab": "shell_6x3",
-    "house_big": "shell_6x3",
-    "center": "shell_5x3",
-    "mart": "shell_4x3",
-    "gym": "shell_6x4",
-    "grove": "shell_4x3",
-    "p3a_tower": "shell_4x5",
-    "p3b_tower": "shell_6x5",
-    "p3b_league": "shell_8x4",
-    "p3c_hall": "shell_7x3",
-    "p3c_tower": "shell_5x5",
-    "p3c_shrine": "shell_5x3",
-    "p4a_lighthouse": "shell_4x4",
-    "p4a_wreck": "shell_5x2"
+    "house": "4x3",
+    "house_blue": "4x3",
+    "lab": "6x3",
+    "house_big": "6x3",
+    "center": "5x3",
+    "mart": "4x3",
+    "gym": "6x4",
+    "grove": "4x3",
+    "p3a_tower": "4x5",
+    "p3b_tower": "6x5",
+    "p3b_league": "8x4",
+    "p3c_hall": "7x3",
+    "p3c_tower": "5x5",
+    "p3c_shrine": "5x3",
+    "p4a_lighthouse": "4x4",
+    "p4a_wreck": "5x2"
   }
 }

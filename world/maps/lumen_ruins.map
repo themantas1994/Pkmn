@@ -6,6 +6,7 @@ music ruins
 environment cave
 region 15 16
 encounters p2_lumen_ruins
+render3d
 
 layout
 xxxxxxxxxxxxxxxxxxxx

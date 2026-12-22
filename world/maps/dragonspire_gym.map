@@ -20,6 +20,7 @@ z puzzle_switch
 U stairs_in_up
 R rug_mat
 end
+render3d
 
 layout
 @@@@@@@@@@@@@@@@@

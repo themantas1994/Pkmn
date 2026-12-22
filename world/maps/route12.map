@@ -8,6 +8,7 @@ region 6 2
 encounters p3a_route12
 connect west frostmere_town -2
 connect east dragonspire_city -4
+render3d
 
 layout
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT

@@ -8,6 +8,7 @@ environment sand
 region 24 22
 encounters p3c_cinder_isle
 connect east coral_town 0
+render3d
 
 layout
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~

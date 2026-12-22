@@ -8,6 +8,7 @@ environment cave
 dark
 region 19 16
 encounters p4a_glimmer_cave
+render3d
 
 layout
 WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW

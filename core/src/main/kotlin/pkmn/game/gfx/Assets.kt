@@ -59,7 +59,10 @@ class Assets(private val importedDir: File?, private val dex: Dex?) {
     private val tiles = HashMap<String, TileGfx>()
     private val tileFallback = HashMap<String, TileGfx>()
 
-    init { loadMetatiles() }
+    private val composed = HashMap<String, IntArray>()
+    private val pixels = HashMap<String, IntArray>()
+
+    init { loadMetatiles() } // after the maps it fills
 
     /**
      * Reads the 8x8 tile sheet and the metatile table, and bakes every distinct 16x16 layer into one atlas so a map
@@ -88,6 +91,7 @@ class Assets(private val importedDir: File?, private val dex: Dex?) {
             val slot = slots.size
             slots[k] = slot
             val px = MetatileTable.compose(sheet, sheetWidth, table.columns, table.tileSize, cells)
+            composed[k] = px
             for (i in px.indices) atlas.drawPixel((slot % cols) * size + i % size, (slot / cols) * size + i / size, px[i])
         }
         val texture = managedTexture(atlas, retainedPixmaps).also { generated.add(it); it.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest) }
@@ -97,8 +101,16 @@ class Assets(private val importedDir: File?, private val dex: Dex?) {
             val top = d.top?.let { TileGfx(arrayOf(region(it)), d.frameMs) }
             metatiles[name] = Metatile(d.type, ground, top)
             tiles[name] = ground
+            val bottom = composed.getValue(key(d.bottomFrames.first()))
+            val above = d.top?.let { composed.getValue(key(it)) }
+            pixels[name] = if (above == null) bottom else IntArray(bottom.size) { if (above[it] and 255 != 0) above[it] else bottom[it] }
         }
     }
+
+    internal fun hasTile(name: String) = name in pixels
+
+    /** The 16x16 RGBA8888 pixels of a metatile with all its layers, for renderers that build their own textures. */
+    internal fun tilePixels(name: String): IntArray = pixels[name] ?: pixels[name.substringBefore('@')] ?: IntArray(256) { 0x808080ff.toInt() }
 
     /** The layered metatile for a map tile name, or a flat ground-only fallback tile when the name is unknown. */
     fun metatile(name: String): Metatile = metatiles[name] ?: metatiles[name.substringBefore('@')] ?: Metatile(MetatileType.NORMAL, tile(name), null)

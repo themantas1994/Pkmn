@@ -8,6 +8,7 @@ region 25 13
 encounters p2_route8
 connect west route7 30
 connect north quarrytown -3
+render3d
 
 layout
 MMMMMMMMMMM::MMMMMMMMMMM

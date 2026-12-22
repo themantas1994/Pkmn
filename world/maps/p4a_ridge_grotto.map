@@ -6,6 +6,7 @@ music cave
 environment cave
 region 20 14
 encounters p4a_ridge_grotto
+render3d
 
 layout
 WWWWWWWWWWWWWW
