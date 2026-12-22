@@ -9,6 +9,7 @@ region 28 19
 legend
 ~ cave_water
 end
+render3d
 
 layout
 WWWWWWWWWWWWWWW

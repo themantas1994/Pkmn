@@ -4,6 +4,7 @@ location "Voltara City"
 music city_night
 environment indoor
 indoor
+render3d
 
 layout
 ^^^^^^^^

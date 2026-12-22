@@ -7,6 +7,7 @@ environment sand
 region 30 22
 encounters p3c_tower_isle
 connect west coral_route14 0
+render3d
 
 layout
 ~~~~~~~~~~~~~~~~~~~~~~~~

@@ -10,6 +10,7 @@ tags town
 encounters p2_town_ponds
 connect north route5 2
 connect east route6 -5
+render3d
 
 layout
 TTTTTTTTTTT::TTTTTTTTTTT

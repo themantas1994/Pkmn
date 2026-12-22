@@ -13,6 +13,7 @@ encounters p3b_dragonspire
 connect west route12 4
 connect east route13 2
 connect south umbral_pass 6
+render3d
 
 layout
 MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM

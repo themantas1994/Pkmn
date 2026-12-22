@@ -43,14 +43,15 @@ class MapCompiler3dTest {
     }
 
     @Test fun missingMappingIsAnErrorOnlyWhenOptedIn() {
-        val source = "layout\n.r\nend\ntileif open 0 0 snow"
+        // names no kit entry covers
+        val source = "layout\n..\nend\ntile 1 0 mystery\ntileif open 0 0 unknown_tile"
         val partial = compile(source)
         assertEquals(1, partial.coverage.mapped)
         assertEquals(3, partial.coverage.total)
         assertTrue(tool.errors.isEmpty())
         val failed = compile("render3d\n$source")
         assertFalse(failed.coverage.render3d)
-        assertContains(tool.errors.single(), "render3d missing kit mapping for rock, snow")
+        assertContains(tool.errors.single(), "render3d missing kit mapping for mystery, unknown_tile")
     }
 
     @Test fun orphanedPartFallsBackToFlatWithoutRejectingTheMap() {
@@ -59,5 +60,24 @@ class MapCompiler3dTest {
         assertEquals(listOf(1), map.flatParts)
         assertContains(tool.warnings.single(), "orphaned part 'tree_top' at 1,0")
         assertTrue(tool.errors.isEmpty())
+    }
+
+    @Test fun heightsStepOneLevelUnlessStairsOrALedgeJoinThem() {
+        val ok = compile("render3d\nlayout\n...\nend\nheights\n012\nend")
+        assertEquals(listOf(0, 1, 2), ok.heights)
+        assertTrue(tool.errors.isEmpty(), tool.errors.toString())
+        compile("render3d\nlayout\n..\nend\nheights\n02\nend")
+        assertContains(tool.errors.single(), "more than one level between 0,0 and 1,0")
+        tool.errors.clear()
+        compile("render3d\nlayout\n.v\nend\nheights\n02\nend")
+        assertTrue(tool.errors.isEmpty(), "a ledge joins the two levels")
+    }
+
+    @Test fun cameraZonesTakeTheirAngleFromTheNamedProfile() {
+        val map = compile("render3d\ncamera 0 0 2 1 profile=bridge\nlayout\n..\nend")
+        assertEquals(listOf(MapCompilerTool.Zone(0, 0, 2, 1, 46f, 22f, 16f)), map.cameras)
+        assertTrue(tool.errors.isEmpty(), tool.errors.toString())
+        compile("render3d\ncamera 1 0 2 1 profile=bridge\nlayout\n..\nend")
+        assertContains(tool.errors.single(), "outside the map")
     }
 }

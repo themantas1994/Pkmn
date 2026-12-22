@@ -7,6 +7,7 @@ environment grass
 region 28 11
 encounters p2_ruins_of_sol
 connect west quarrytown 0
+render3d
 
 layout
 TTTTTTTTTTTTTTTTTTTTTTTTTT

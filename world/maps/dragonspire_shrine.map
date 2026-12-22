@@ -5,6 +5,7 @@ location "Dragonspire City"
 music ruins
 environment indoor
 indoor
+render3d
 
 layout
 xxxxxxxxxxx

@@ -6,6 +6,7 @@ music cave
 environment cave
 region 28 19
 encounters p3c_tempest_cave
+render3d
 
 layout
 WWWWWWWWWWWWWWWWWWW

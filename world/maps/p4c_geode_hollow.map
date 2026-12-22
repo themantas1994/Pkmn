@@ -11,6 +11,7 @@ encounters p4c_geode_hollow
 legend
 a cave_water
 end
+render3d
 
 layout
 YYYYYYYYYYYYYYYYYYYYYYYYYYYYYY

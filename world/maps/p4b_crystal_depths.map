@@ -7,6 +7,7 @@ environment cave
 dark
 region 24 10
 encounters p4b_crystal_depths
+render3d
 
 layout
 YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY

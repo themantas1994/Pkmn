@@ -6,6 +6,7 @@ music cave
 environment cave
 region 24 22
 encounters p3c_magma_vent
+render3d
 
 layout
 WWWWWWWWWWWWWWWWWWW

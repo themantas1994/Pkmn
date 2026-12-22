@@ -10,6 +10,7 @@ encounters p3b_prism_summit
 legend
 a cave_water
 end
+render3d
 
 layout
 YYYYYYYYYYYYYYYYYYYYYYYYYY

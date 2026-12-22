@@ -6,6 +6,7 @@ music cave
 environment cave
 region 27 10
 encounters p4b_old_mine_deep
+render3d
 
 layout
 YYYYYYYYYYYYYYYYYYYYYYYYYY

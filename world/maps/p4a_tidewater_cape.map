@@ -8,6 +8,7 @@ environment grass
 region 16 9
 encounters p4a_tidewater_cape
 connect south port_tidewater 4
+render3d
 
 layout
 TTTTTTTTTTTTTTTTTTTTTTMMMMMM~~~~~~

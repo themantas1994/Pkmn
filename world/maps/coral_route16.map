@@ -9,6 +9,7 @@ region 28 25
 encounters p3c_route16
 connect west coral_route15 0
 connect east pillar_isle 0
+render3d
 
 layout
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

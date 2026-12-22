@@ -6,6 +6,7 @@ location "Port Tidewater"
 music gym
 environment building
 indoor
+render3d
 
 layout
 ^^^^^^^^^^^^

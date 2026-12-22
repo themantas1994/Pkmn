@@ -7,6 +7,7 @@ music villain_hideout
 environment cave
 region 12 5
 encounters p4c_eclipse_workshop
+render3d
 
 layout
 YYYYYYYYYYYYYYYYYYYYYYYYYYYY

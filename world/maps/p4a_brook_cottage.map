@@ -5,6 +5,7 @@ location "Brookside Trail"
 music hometown
 environment indoor
 indoor
+render3d
 
 layout
 ^^^^^^^^

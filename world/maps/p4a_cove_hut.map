@@ -5,6 +5,7 @@ location "Route 5"
 music route_mid
 environment indoor
 indoor
+render3d
 
 layout
 ^^^^^^^^

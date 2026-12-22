@@ -17,6 +17,7 @@ h rail_h
 v rail_v
 Z puzzle_wall_stone
 end
+render3d
 
 layout
 aaaaaaaaaaaaaaa

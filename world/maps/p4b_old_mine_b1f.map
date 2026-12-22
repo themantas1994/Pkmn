@@ -11,6 +11,7 @@ encounters p4b_old_mine
 legend
 a cave_water
 end
+render3d
 
 layout
 YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY

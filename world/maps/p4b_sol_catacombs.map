@@ -12,6 +12,7 @@ legend
 A stairs_up
 Q stairs_down
 end
+render3d
 
 layout
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx

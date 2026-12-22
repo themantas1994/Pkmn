@@ -7,6 +7,7 @@ region 6 13
 encounters route2
 connect north brindle_city -4
 connect south fernwick_town 0
+render3d
 
 layout
 TTTTTTTTT::TTTTTTTTT

@@ -11,6 +11,7 @@ tags town
 encounters p2_seraphine
 connect west route9 3
 connect north p4b_mistwood -1
+render3d
 
 layout
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT

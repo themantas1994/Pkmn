@@ -5,6 +5,7 @@ location "Brindle City"
 music ruins
 environment building
 indoor
+render3d
 
 layout
 ^^^^^^^^^^^^

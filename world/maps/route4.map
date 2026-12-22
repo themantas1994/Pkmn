@@ -7,6 +7,7 @@ region 13 11
 encounters route4
 connect west route3 -6
 connect east port_tidewater 6
+render3d
 
 layout
 TTTTTTTTTTTTTTTTTMMMMMMTTTTTTTTTTTTTTTTT

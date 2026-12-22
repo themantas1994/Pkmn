@@ -6,6 +6,7 @@ music cave
 environment cave
 region 15 4
 encounters p4c_vr_deep
+render3d
 
 layout
 YYYYYYYYYYYYYYYYYYYYYYYYYYYY

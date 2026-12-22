@@ -37,6 +37,8 @@ class AndroidLauncher : AndroidApplication() {
             override val name = "android"
             override fun localAddresses() = pkmn.game.link.LocalAddresses.ipv4()
             override val isMobile = true
+            // debug builds are for testing the 3D world on a device; release builds stay 2D until that has passed
+            override val overworld3dByDefault = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
             override val saveDir: File = File(filesDir, "saves").apply { mkdirs() }
             /** Official sprites imported by the player (see docs/ASSET_IMPORT.md) live in app storage. */
             override val importedAssetsDir: File? get() = importedDir.takeIf { it.isDirectory }

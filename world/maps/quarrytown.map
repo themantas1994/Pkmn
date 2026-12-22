@@ -9,6 +9,7 @@ fly 14 12
 tags town
 connect south route8 3
 connect east ruins_of_sol 0
+render3d
 
 layout
 MMMMMMMMMMMMMMMMMMMMMMMMMMMMMM

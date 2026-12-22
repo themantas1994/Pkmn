@@ -6,6 +6,8 @@ music ruins
 environment cave
 region 15 16
 encounters p2_lumen_ruins
+render3d
+camera 0 0 14 12 profile=shrine
 
 layout
 xxxxxxxxxxxxxx

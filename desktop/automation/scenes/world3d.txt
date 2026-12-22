@@ -1,0 +1,25 @@
+# The 3D kit and the camera zones: walls, furniture, houses, water, bridges and showcase angles.
+wait 240
+clock 2026-10-15T12:00
+option textSpeed 3
+party pikachu:20:thunderbolt
+badges 8
+warp coral_town 10 20 down
+wait 180
+shot world3d_bridge
+warp ashfall_city 16 11 down
+wait 180
+shot world3d_avenue
+warp p4c_skyfall_basin 14 8 down
+wait 180
+shot world3d_vista
+warp champions_hall 7 9 down
+wait 180
+shot world3d_hall
+warp ashfall_center 5 5 down
+wait 180
+shot world3d_interior
+warp crystal_cavern_1f 14 13 down
+wait 180
+shot world3d_cave
+quit

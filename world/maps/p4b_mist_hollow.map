@@ -5,6 +5,7 @@ location "Seraphine Town"
 music forest
 environment grass
 weather fog
+render3d
 
 layout
 TTTTTTTTTTTTTT

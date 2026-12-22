@@ -16,6 +16,7 @@ P pillar_mooring
 C puzzle_wall_crate
 S statue_tide
 end
+render3d
 
 layout
 ^^^^^^^^^^^^^^

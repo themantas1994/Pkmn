@@ -10,6 +10,7 @@ encounters p3c_seafloor_cavern
 legend
 ~ cave_water
 end
+render3d
 
 layout
 WWWWWWWWWWWWWWWWWWW

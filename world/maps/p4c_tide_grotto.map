@@ -12,6 +12,7 @@ legend
 a cave_water
 _ floor_wood
 end
+render3d
 
 layout
 YYYYYYYYYYYYYYYYYYYYYYYYYYYYYY

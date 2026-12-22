@@ -6,6 +6,7 @@ music route_mid
 environment grass
 region 21 9
 encounters p4b_prism_foothills
+render3d
 
 layout
 MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM

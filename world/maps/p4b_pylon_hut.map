@@ -4,6 +4,7 @@ location "Route 7"
 music hometown
 environment indoor
 indoor
+render3d
 
 layout
 ^^^^^^^^

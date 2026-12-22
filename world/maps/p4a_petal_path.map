@@ -7,6 +7,7 @@ environment grass
 region 8 16
 encounters p4a_petal_path
 connect west fernwick_town 0
+render3d
 
 layout
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT

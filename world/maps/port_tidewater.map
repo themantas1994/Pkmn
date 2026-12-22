@@ -10,6 +10,7 @@ tags town
 connect west route4 -6
 connect south route5 5
 connect north p4a_tidewater_cape -4
+render3d
 
 layout
 TTTTTT..TTTTTTTTTTTTTTTT~~~~~~~~

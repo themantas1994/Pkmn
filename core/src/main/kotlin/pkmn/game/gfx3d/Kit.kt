@@ -1,11 +1,5 @@
 package pkmn.game.gfx3d
 
-import com.badlogic.gdx.Gdx
-import com.badlogic.gdx.graphics.Texture
-import com.badlogic.gdx.graphics.g3d.Model
-import com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute
-import com.badlogic.gdx.graphics.g3d.loader.G3dModelLoader
-import com.badlogic.gdx.utils.JsonReader
 import kotlinx.serialization.Serializable
 import pkmn.engine.data.ContentJson
 import pkmn.engine.data.ContentSource
@@ -13,37 +7,51 @@ import pkmn.engine.save.Options
 import pkmn.engine.world.Connection
 import pkmn.engine.world.MapData
 
+/**
+ * flat: the tile's art on the ground. water: sunken, with banks. block: a wall with the art on top and sides. box: furniture.
+ * card: the object cut out of the art, standing with some thickness. gate: the whole art upright at the back of a walkable tile.
+ * step: a low ledge. bridge: a deck with rails. part: belongs to a building or to the tile named [Piece.owner].
+ */
 @Serializable
-internal enum class Kind { flat, block, prop, step, bridge, water, part }
+internal enum class Kind { flat, water, block, box, card, gate, step, bridge, part }
 
 @Serializable
 internal data class Piece(
-    val kind: Kind, val model: String? = null, val height: Float = 0f, val ground: String? = null,
-    val owner: String? = null, val dx: Int = 0, val dy: Int = 0,
+    val kind: Kind, val height: Float = 0f, val depth: Float = 1f, val width: Float = 1f, val ground: String? = null,
+    val owner: String? = null, val dx: Int = 0, val dy: Int = 0, val top: String? = null,
 )
 
+/** [buildings] maps a prefab id to its footprint, "WxD" in tiles. */
 @Serializable
 internal data class Kit(val tiles: Map<String, Piece>, val buildings: Map<String, String>) {
-    fun loadModel(): Model {
-        val model = G3dModelLoader(JsonReader()).loadModel(Gdx.files.internal("gfx/kit3d/kit.g3dj.json"))
-        for (material in model.materials) {
-            val diffuse = material.get(TextureAttribute.Diffuse) as TextureAttribute
-            diffuse.textureDescription.texture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest)
-        }
-        return model
+    fun footprint(prefab: String): Pair<Int, Int> {
+        val (w, d) = buildings.getValue(prefab).split('x')
+        return w.toInt() to d.toInt()
     }
 }
 
 @Serializable
 internal data class Building(val prefab: String, val x: Int, val y: Int)
 
+/** A showcase angle that the camera eases to while the player is inside it. */
+@Serializable
+internal data class CameraZone(val x: Int, val y: Int, val w: Int, val h: Int, val pitch: Float, val fov: Float, val yaw: Float) {
+    fun contains(px: Int, py: Int) = px >= x && px < x + w && py >= y && py < y + h
+}
+
 /** Only the renderer reads these extra fields from the compiled map. */
 @Serializable
 internal data class MapGraphics(
     val render3d: Boolean = false, val buildings: List<Building> = emptyList(), val flatParts: Set<Int> = emptySet(),
+    /** Row-major levels of [LEVEL] units, or empty for a level map. */
+    val heights: List<Int> = emptyList(), val cameras: List<CameraZone> = emptyList(),
 ) {
+    fun lift(map: MapData, x: Int, y: Int): Float = if (heights.isEmpty() || !map.inBounds(x, y)) 0f else heights[y * map.width + x] * LEVEL
+
     fun enabled(options: Options, mobile: Boolean) = render3d && (options.overworld3d ?: !mobile)
 }
+
+internal const val LEVEL = .5f
 
 internal class GraphicsIndex(private val source: ContentSource) {
     private val cache = mutableMapOf<String, MapGraphics>()

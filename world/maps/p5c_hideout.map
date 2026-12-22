@@ -4,6 +4,7 @@ name "Defector's Hideout"
 location "Whisperwood"
 music forest
 environment grass
+render3d
 
 layout
 TTTTTTTTTTTTTT

@@ -4,6 +4,7 @@ location "Coral Isles"
 music town_coastal
 environment indoor
 indoor
+render3d
 
 layout
 ^^^^^^^^

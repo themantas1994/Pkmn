@@ -4,6 +4,7 @@ location "Route 11"
 music town_coastal
 environment indoor
 indoor
+render3d
 
 layout
 ^^^^^^^^

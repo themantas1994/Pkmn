@@ -5,6 +5,7 @@ music pokecenter
 environment indoor
 indoor
 tags pokecenter
+render3d
 
 layout
 ^^^^^^^^^^

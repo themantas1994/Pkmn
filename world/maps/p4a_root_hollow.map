@@ -7,6 +7,7 @@ music cave
 environment cave
 region 5 11
 encounters p4a_root_hollow
+render3d
 
 layout
 WWWWWWWWWWWWWWWWWWWWWWWWWW

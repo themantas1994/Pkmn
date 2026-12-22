@@ -33,6 +33,7 @@ class ArtBuildDeterminismTest {
         val tmp = Files.createTempDirectory("artbuild").toFile()
         try {
             File(repo, "art").copyRecursively(File(tmp, "art"))
+            File(repo, "world").copyRecursively(File(tmp, "world")) // the 3D kit reads the prefab footprints
             File(repo, "assets").copyRecursively(File(tmp, "assets"))
             File(repo, "docs/screenshots").copyRecursively(File(tmp, "docs/screenshots")) // validate_tint compares against them
             val committed = snapshot(tmp)

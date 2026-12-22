@@ -7,6 +7,7 @@ music town_mountain
 environment grass
 weather fog
 region 9 0
+render3d
 
 layout
 MMMMMMMMMMMMMMMMMMMMMM

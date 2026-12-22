@@ -5,6 +5,7 @@ location "Tower Isle"
 music league_hall
 environment building
 indoor
+render3d
 
 layout
 ^^^^^^^^^^^

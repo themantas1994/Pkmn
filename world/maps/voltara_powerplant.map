@@ -5,6 +5,7 @@ location "Voltara City"
 music villain_hideout
 environment building
 indoor
+render3d
 
 layout
 ^^^^^^^^^^^^^^^^^^^^

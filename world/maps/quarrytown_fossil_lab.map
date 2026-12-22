@@ -4,6 +4,7 @@ location "Quarrytown"
 music intro_professor
 environment indoor
 indoor
+render3d
 
 layout
 ^^^^^^^^^^

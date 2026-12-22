@@ -7,6 +7,7 @@ environment indoor
 class building
 indoor
 tags powerspot pokecenter
+render3d
 
 layout
 ^^^^^^^^^^^^^^^

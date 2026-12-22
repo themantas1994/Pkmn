@@ -5,6 +5,7 @@ location "Umbral Pass"
 music villain_hideout
 environment indoor
 indoor
+render3d
 
 layout
 ^^^^^^^^^^^^^^^^^^^^

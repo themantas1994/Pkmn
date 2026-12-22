@@ -7,6 +7,7 @@ music forest
 environment grass
 region 5 11
 encounters p4a_mossgrove
+render3d
 
 layout
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT

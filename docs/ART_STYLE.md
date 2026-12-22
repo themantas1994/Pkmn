@@ -502,6 +502,16 @@ as wide as a digit, for padding numbers). Dark sheets use #181818; `*_white.png`
 
 Lay text out with `textWidth` / `textRight` and wrap by pixels (`PixelFont.wrap`); never pad with spaces to make columns.
 
+## DS 3D kit: `assets/gfx/kit3d/`
+
+The 3D world has no separate textures or models: `core/gfx3d` builds it from the metatile art (see WORLD_FORMAT.md, "3D
+rendering"). Rules that keep a tile readable in 3D:
+
+* An object tile (sign, rock, statue...) needs a dark outline all round, or the background cut-out leaks into it.
+* Its background must be the floor colours it stands on, or colours that repeat along the tile's border.
+* Walls read best with a `top` tile that differs from the front (`tops` in `art/kit3d.py`).
+* Light is baked from the upper left: tops full, fronts 0.86, sides 0.72, backs 0.6.
+
 ## Region map: Tessera (`ui/region_map.png` + `region_map.json`)
 
 The map is a 32×28 grid of 8×8 cells. `region_map.json` lists every town's cell,

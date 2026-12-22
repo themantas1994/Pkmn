@@ -5,6 +5,7 @@ location "Tidewater Cape"
 music town_coastal
 environment building
 indoor
+render3d
 
 layout
 ^^^^^^^^^^^^

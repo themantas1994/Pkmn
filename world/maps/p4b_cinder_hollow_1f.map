@@ -6,6 +6,7 @@ music cave
 environment cave
 region 14 5
 encounters p4b_cinder_hollow
+render3d
 
 layout
 YYYYYYYYYYYYYYYYYYYYYYYYYYYYYY

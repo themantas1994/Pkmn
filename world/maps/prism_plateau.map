@@ -7,6 +7,7 @@ environment grass
 region 18 7
 fly 11 8
 tags town powerspot
+render3d
 
 layout
 MMMMMMMMMMMMMMMMMMMMMMMM

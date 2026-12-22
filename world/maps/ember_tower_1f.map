@@ -4,6 +4,7 @@ location "Ashfall City"
 music ruins
 environment building
 indoor
+render3d
 
 layout
 xxxxxxxxxx

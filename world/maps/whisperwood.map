@@ -9,6 +9,7 @@ encounters whisperwood
 legend
 R rug_mat
 end
+render3d
 
 layout
 TTTTTTTTTTTTTNTTTTTTTTTTTTTT

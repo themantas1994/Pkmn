@@ -8,6 +8,7 @@ environment sand
 region 26 26
 encounters p3c_eclipse_atoll
 connect north coral_route15 0
+render3d
 
 layout
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

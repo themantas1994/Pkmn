@@ -9,6 +9,7 @@ region 27 20
 encounters p3c_route17
 connect north tempest_isle 0
 connect south coral_town 0
+render3d
 
 layout
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

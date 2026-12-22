@@ -6,6 +6,7 @@ music route_mid
 environment grass
 region 24 13
 encounters p4b_strata_gulch
+render3d
 
 layout
 MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM

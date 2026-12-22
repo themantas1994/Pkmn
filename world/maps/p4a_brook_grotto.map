@@ -10,6 +10,7 @@ encounters p4a_brook_grotto
 legend
 ~ cave_water
 end
+render3d
 
 layout
 WWWWWWWWWWWWWWWW

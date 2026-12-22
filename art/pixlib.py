@@ -197,3 +197,8 @@ def disc_mask(h, w, cx, cy, rx, ry=None):
     ry = rx if ry is None else ry
     Y, X = np.mgrid[0:h, 0:w]
     return ((X + 0.5 - cx) / rx) ** 2 + ((Y + 0.5 - cy) / ry) ** 2 <= 1.0
+
+
+def load_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)

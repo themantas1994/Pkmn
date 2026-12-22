@@ -4,6 +4,7 @@ location "Lumen Village"
 music hometown
 environment indoor
 indoor
+render3d
 
 layout
 ^^^^^^^^^^
