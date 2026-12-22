@@ -1,10 +1,13 @@
 package pkmn.game.ui
 
 import pkmn.game.PkmnGame
+import pkmn.game.battle.BattlePanel
+import pkmn.game.battle.BattleScreen
 import pkmn.game.gfx.Palette
 import pkmn.game.gfx.Renderer
 import pkmn.game.input.Button
 import pkmn.game.input.InputState
+import pkmn.game.input.PanelHost
 import pkmn.game.screens.Screen
 
 /**
@@ -15,8 +18,10 @@ class TextBox(game: PkmnGame, text: String, private val autoClose: Boolean = fal
               /** Optional extra drawing behind the box (e.g. the badge art in the badge award). */
               private val decor: ((Renderer) -> Unit)? = null,
               /** Must stay the last parameter: `TextBox(game, "...") { ... }` binds the trailing lambda to it. */
-              val onDone: () -> Unit = {}) : Screen(game) {
+              val onDone: () -> Unit = {}) : Screen(game), PanelHost {
     override val opaque = false
+    override fun touchPanel() = if (overBattle()) BattlePanel.message(skip = false) else null
+    override fun panelSelect(index: Int) {}
     private val pages: List<List<String>>
     private var page = 0
     private var shown = 0f
@@ -124,10 +129,15 @@ open class Menu(
     }
 }
 
+/** The battle's own prompts lie directly on it and keep the touch panel; the same boxes over any other screen use the D-pad. */
+private fun Screen.overBattle() = game.screens().let { s -> s.getOrNull(s.indexOf(this) - 1) is BattleScreen }
+
 /** YES/NO box shown above the dialogue box. */
 class YesNo(game: PkmnGame, question: String?, onAnswer: (Boolean) -> Unit) :
-    Menu(game, listOf("YES", "NO"), Renderer.W - 64, Renderer.H - 56 - 48, 56, onCancel = { onAnswer(false) }, onSelect = { onAnswer(it == 0) }) {
+    Menu(game, listOf("YES", "NO"), Renderer.W - 64, Renderer.H - 56 - 48, 56, onCancel = { onAnswer(false) }, onSelect = { onAnswer(it == 0) }), PanelHost {
     init { prompt = question }
+    override fun touchPanel() = if (overBattle()) BattlePanel.yesNo(cursor) else null
+    override fun panelSelect(index: Int) { cursor = index }
 }
 
 /** Shows a message, then a YES/NO prompt. */

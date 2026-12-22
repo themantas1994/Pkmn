@@ -87,6 +87,15 @@ class TouchControls : InputAdapter() {
     private val ptrX = FloatArray(MAX_POINTERS)
     private val ptrY = FloatArray(MAX_POINTERS)
     var enabled = true
+    /**
+     * True while the touch panel replaces the D-pad and buttons: touches become taps for the panel. Changing it forgets every finger,
+     * so one that is still down can't press a control that appears under it.
+     */
+    var panelShown = false
+        set(value) { if (value != field) { field = value; releaseAll(); tap = null } }
+    private var tap: Pair<Float, Float>? = null
+    /** The last tap (y-up screen pixels) while the panel is shown, once. */
+    fun takeTap(): Pair<Float, Float>? = tap.also { tap = null }
     var hapticHook: (() -> Unit)? = null
 
     fun layout(screenW: Int, screenH: Int, game: Rectangle, scale: Float) {
@@ -110,7 +119,7 @@ class TouchControls : InputAdapter() {
     }
 
     fun isDown(btn: Button): Boolean {
-        if (!enabled) return false
+        if (!enabled || panelShown) return false
         for (i in 0 until MAX_POINTERS) {
             if (!ptrActive[i]) continue
             val x = ptrX[i]; val y = ptrY[i]
@@ -135,13 +144,15 @@ class TouchControls : InputAdapter() {
 
     override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
         val y = Gdx.graphics.height - screenY.toFloat()
+        if (panelShown) { tap = screenX.toFloat() to y; hapticHook?.invoke(); return false }
         setPointer(pointer, screenX.toFloat(), y)
         if (enabled && (a.contains(screenX.toFloat(), y) || b.contains(screenX.toFloat(), y))) hapticHook?.invoke()
         return false
     }
 
     override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
-        setPointer(pointer, screenX.toFloat(), Gdx.graphics.height - screenY.toFloat()); return false
+        if (ptrActive.getOrElse(pointer) { false }) setPointer(pointer, screenX.toFloat(), Gdx.graphics.height - screenY.toFloat())
+        return false
     }
 
     override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean { if (pointer in 0 until MAX_POINTERS) ptrActive[pointer] = false; return false }

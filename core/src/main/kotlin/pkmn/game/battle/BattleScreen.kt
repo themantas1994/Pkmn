@@ -15,6 +15,8 @@ import pkmn.game.gfx.Palette
 import pkmn.game.gfx.Renderer
 import pkmn.game.input.Button
 import pkmn.game.input.InputState
+import pkmn.game.input.PanelHost
+import pkmn.game.input.PanelView
 import pkmn.game.screens.BagScreen
 import pkmn.game.screens.MoveLearnFlow
 import pkmn.game.screens.PartyScreen
@@ -37,7 +39,7 @@ class BattleScreen(
     /** Set for a link battle: [battle] is the session's shared battle and the opponent is the other device. */
     private val link: LockstepBattle? = null,
     private val onEnd: (BattleOutcome) -> Unit,
-) : Screen(game), LinkAware {
+) : Screen(game), LinkAware, PanelHost {
     override val blocksAutosave get() = true
     private val dex = ctx.dex
     private val ai = BattleAI()
@@ -696,6 +698,39 @@ class BattleScreen(
         if (err != null) { flow.resume(); say(err) }
     }
 
+    // ================================================================= touch panel
+
+    /** Mirrors [menu]; taps go through the same cursors and buttons as the keyboard, so the update functions above decide everything. */
+    override fun touchPanel(): PanelView = when (menu) {
+        Menu.ACTION -> BattlePanel.actions(BattleMenus.actions(availableGimmicks().isNotEmpty(), link != null), cursor)
+        Menu.GIMMICKS -> BattlePanel.gimmicks(availableGimmicks().map { gimmickLabel(it) }, gimmickCursor)
+        Menu.MOVES -> {
+            val usable = (battle.request(me) as? Request.Move)?.usableMoves
+            val moves = me.active?.let { active -> active.moveSlots.mapIndexed { i, s ->
+                val m = dex.move(s.id)
+                BattlePanel.Move(moveName(active, m).uppercase(), m.type, "${s.pp}/${s.maxPp(dex)}", usable?.getOrNull(i) ?: true)
+            } } ?: emptyList()
+            val gimmick = availableGimmicks().firstOrNull()?.let { first -> gimmickArmed?.let { "◆" + gimmickLabel(it) } ?: gimmickLabel(first) }
+            BattlePanel.moves(moves, moveCursor, gimmick)
+        }
+        Menu.NONE -> if (flow.phase == BattleFlow.Phase.WAITING_REMOTE) PanelView(emptyList(), hint = "PLEASE WAIT") else BattlePanel.message(skip = true)
+    }
+
+    override fun panelSelect(index: Int) { when (menu) {
+        Menu.ACTION -> cursor = index
+        Menu.GIMMICKS -> gimmickCursor = index
+        Menu.MOVES -> moveCursor = index
+        Menu.NONE -> {}
+    } }
+
+    /** What the message box says while the menus are on the touch panel. */
+    private fun panelPrompt(): String? = when (menu) {
+        Menu.NONE -> null
+        Menu.ACTION -> "What will ${me.active?.name ?: ""} do?"
+        Menu.GIMMICKS -> "Which power?"
+        Menu.MOVES -> "Which move?"
+    }
+
     // ================================================================= ending
 
     private fun beginEnd() {
@@ -790,15 +825,15 @@ class BattleScreen(
         if (flashScreen > 0 && ((game.timeMs / 60) % 2 == 0L)) r.rect(0, 0, Renderer.W, 160, Color(1f, 1f, 1f, 0.7f))
 
         drawLinkSilence(r)
-        when (menu) {
+        when (if (game.panelShown) Menu.NONE else menu) {
             Menu.ACTION -> drawActionMenu(r)
             Menu.GIMMICKS -> drawGimmickMenu(r)
             Menu.MOVES -> drawMoveMenu(r)
             Menu.NONE -> {
                 panel(r, 0, 160, Renderer.W, 64)
-                (text ?: waitingText())?.let { t ->
+                (panelPrompt() ?: text ?: waitingText())?.let { t ->
                     val lines = r.assets.font8.wrap(t, 29)
-                    var left = if (text == null) t.length else textShown.toInt()
+                    var left = if (text == null || menu != Menu.NONE) t.length else textShown.toInt()
                     lines.take(3).forEachIndexed { i, line ->
                         val n = left.coerceIn(0, line.length)
                         r.text(line.substring(0, n), 12, 172 + i * 14, Palette.LIGHT)
@@ -821,13 +856,13 @@ class BattleScreen(
         val l = link ?: return
         if (!l.isOver && l.reconnecting) {
             // The grace period: the battle is paused at this point and goes on when the same friend is back.
-            panel(r, 104, 4, 148, 28)
+            r.frame(104, 4, 148, 28, alt = true)
             r.text("Link lost. Reconnecting", 112, 8, Palette.LIGHT, small = true)
             r.text("${(l.remoteName ?: "your friend").take(12)}... ${(l.reconnectLeftMs() + 999) / 1000}s", 112, 18, Palette.LIGHT, small = true)
             return
         }
         if (l.isOver || l.silentForMs() < SILENCE_NOTICE_MS) return
-        panel(r, 104, 4, 148, 28)
+        r.frame(104, 4, 148, 28, alt = true)
         r.text("Waiting for", 112, 8, Palette.LIGHT, small = true)
         r.text("${(l.remoteName ?: "your friend").take(18)}...", 112, 18, Palette.LIGHT, small = true)
     }
@@ -1022,17 +1057,20 @@ class BattleScreen(
         }
     }
 
+    /** The move's name as it would be used now: its Z-Move or Max Move while that gimmick is armed. */
+    private fun moveName(active: BattleMon, base: pkmn.engine.data.MoveData): String = when (gimmickArmed) {
+        Gimmick.ZMOVE -> Gimmicks.zMoveFor(battle, active, base)?.name ?: base.name
+        Gimmick.DYNAMAX -> Gimmicks.maxMoveFor(battle, active, base).name
+        else -> base.name
+    }
+
     private fun drawMoveMenu(r: Renderer) {
         val active = me.active ?: return
         val slots = active.moveSlots
         panel(r, 0, 160, 160, 64)
         slots.forEachIndexed { i, s ->
             val base = dex.move(s.id)
-            val name = when (gimmickArmed) {
-                Gimmick.ZMOVE -> Gimmicks.zMoveFor(battle, active, base)?.name ?: base.name
-                Gimmick.DYNAMAX -> Gimmicks.maxMoveFor(battle, active, base).name
-                else -> base.name
-            }
+            val name = moveName(active, base)
             r.text(name.uppercase().take(16), 18, 168 + i * 13, if (gimmickArmed == Gimmick.ZMOVE && Gimmicks.zMoveFor(battle, active, base) == null) Palette.GREY else Palette.LIGHT, small = name.length > 14)
             if (i == moveCursor) cursor(r, 8, 168 + i * 13)
         }

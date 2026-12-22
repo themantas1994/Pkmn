@@ -115,7 +115,7 @@ yaw within ±20°, 4-6 showcase places.
 ## Claude steps
 - **P. Prep PR**: the game framebuffer gets a depth buffer, cleared every frame (`PkmnGame.kt`), so Codex never
   edits that file. No visible change.
-- **Phase 1** battle presentation, in three PRs: (1) camera, idle motion and the larger back sprite; (2) parallax
+- **Phase 1** battle presentation, in three PRs (all done 2026-12-22): (1) camera, idle motion and the larger back sprite; (2) parallax
   backdrops, HUD and message box; (3) touch panel. The parallax layers are cut from the existing backdrops in code, not
   written as extra files: `assets/gfx` has about 0.3 MB of its 5 MB budget left, and the 3D kit needs it.
 - **1b** sprites and cries, **6** characters, **7** UI: as in the spec.

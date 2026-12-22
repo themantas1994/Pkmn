@@ -35,6 +35,9 @@ so every screen reads one source.
 * Full-screen list screens (Bag, Party, Dex list) get one frame around the list area and one around the description/prompt
   area. No unframed `WINDOW` fill is visible except as background behind frames.
 
+* **Touch panel (upright phones, battles only):** `BattlePanel` replaces the D-pad and buttons while the battle, or a prompt lying directly on it,
+  owns the input. Buttons come from `BattleMenus` and press the same inputs as the keyboard. Bag, party and the forget-a-move list keep the D-pad.
+
 ### 2.2 Font
 * `pixel8` (dark ink `TEXT`) is the default for all names, labels and menu items.
 * `pixel6` only for: (a) description and help text, (b) numeric stat columns (HP n/n, POW, ACC, PP), (c) a move or

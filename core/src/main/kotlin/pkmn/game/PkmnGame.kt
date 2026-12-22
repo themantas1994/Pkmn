@@ -28,6 +28,8 @@ import pkmn.game.gfx.Assets
 import pkmn.game.gfx.Renderer
 import pkmn.game.input.Button
 import pkmn.game.input.InputState
+import pkmn.game.input.PanelHost
+import pkmn.game.input.PanelView
 import pkmn.game.input.TouchControls
 import pkmn.game.screens.LoadingScreen
 import pkmn.game.screens.Screen
@@ -68,6 +70,35 @@ class PkmnGame(val platform: Platform, private val audioFactory: (() -> GameAudi
         sharpRegion = TextureRegion(sb.colorBufferTexture).also { it.flip(false, true) }
         sharpCam.setToOrtho(false, sb.width.toFloat(), sb.height.toFloat())
     }
+    private var panelScale = 0
+    /** Where the touch panel lands on screen (y-up), when there is room for one. */
+    private val panelRect = Rectangle()
+    private val panelFbo by lazy {
+        FrameBuffer(Pixmap.Format.RGBA8888, PanelView.W, PanelView.H, false).also { it.colorBufferTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest) }
+    }
+    private val panelRegion by lazy { TextureRegion(panelFbo.colorBufferTexture).also { it.flip(false, true) } }
+    /** Shows the renderer's top 192 rows. */
+    private val panelCam by lazy {
+        OrthographicCamera().also { it.setToOrtho(false, PanelView.W.toFloat(), PanelView.H.toFloat()); it.position.y += Renderer.H - PanelView.H; it.update() }
+    }
+
+    /** The touch panel's content while the top screen offers one, else null (D-pad and buttons). */
+    fun touchPanel(): PanelView? = if (panelScale == 0) null else (stack.lastOrNull() as? PanelHost)?.touchPanel()
+    val panelShown: Boolean get() = touch.panelShown
+
+    /** Screen position (y-up) of a panel pixel, for automation. */
+    fun panelToScreen(x: Int, y: Int): Pair<Int, Int> = (panelRect.x + x * panelScale).toInt() to (panelRect.y + panelRect.height - y * panelScale).toInt()
+
+    private fun updatePanel() {
+        val view = touchPanel()
+        touch.panelShown = view != null
+        val (sx, sy) = touch.takeTap() ?: return
+        if (view == null) return
+        val hit = view.hit((sx - panelRect.x) / panelScale, (panelRect.y + panelRect.height - sy) / panelScale)
+        hit?.select?.let { (stack.last() as PanelHost).panelSelect(it) }
+        (hit?.press ?: view.elsewhere)?.let { input.tap(it) }
+    }
+
     private val stack = ArrayList<Screen>()
     private val pending = ArrayList<() -> Unit>()
 
@@ -177,12 +208,15 @@ class PkmnGame(val platform: Platform, private val audioFactory: (() -> GameAudi
         session?.state?.let { it.playTimeMs += (dt * 1000).toLong() }
         flushPending()
         frameHook?.invoke(this)
+        updatePanel()
         input.update(dt)
         stack.lastOrNull()?.update(dt, input)
         // A link session must keep talking (heartbeats) while a party, summary or prompt is on top of its battle screen.
         for (s in stack) if (s is pkmn.game.link.LinkAware && s !== stack.lastOrNull()) s.linkTick()
         flushPending()
         audio.update()
+        val panel = touchPanel()
+        touch.panelShown = panel != null // before drawing: the battle leaves its menus out of the picture while the panel shows them
 
         fbo.begin()
         Gdx.gl.glClearColor(0f, 0f, 0f, 1f)
@@ -193,6 +227,14 @@ class PkmnGame(val platform: Platform, private val audioFactory: (() -> GameAudi
         for (i in firstOpaque until stack.size) stack[i].draw(r)
         batch.end()
         fbo.end()
+        if (panel != null) {
+            panelFbo.begin()
+            batch.projectionMatrix = panelCam.combined
+            batch.begin()
+            pkmn.game.battle.BattlePanel.draw(r, panel)
+            batch.end()
+            panelFbo.end()
+        }
 
         Gdx.gl.glClearColor(0.07f, 0.07f, 0.09f, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
@@ -215,7 +257,11 @@ class PkmnGame(val platform: Platform, private val audioFactory: (() -> GameAudi
             batch.draw(fboRegion, gameRect.x, gameRect.y, gameRect.width, gameRect.height)
             batch.end()
         }
-        if (touch.enabled) drawTouchControls()
+        if (panel != null) {
+            batch.begin()
+            batch.draw(panelRegion, panelRect.x, panelRect.y, panelRect.width, panelRect.height)
+            batch.end()
+        } else if (touch.enabled) drawTouchControls()
         frameNanos[(frameCount % FRAME_SAMPLES).toInt()] = System.nanoTime() - frameStart
         frameCount++
     }
@@ -280,6 +326,9 @@ class PkmnGame(val platform: Platform, private val audioFactory: (() -> GameAudi
         sharpFactor = l.prescale
         if (l.prescale > 0) ensureSharpBuffer(l.prescale)
         touch.layout(width, height, gameRect, options.controlScale)
+        panelScale = DisplayLayout.panelScale(width, height, showTouch, gameRect.y)
+        val pw = PanelView.W * panelScale.toFloat(); val ph = PanelView.H * panelScale.toFloat()
+        panelRect.set(((width - pw) / 2).toInt().toFloat(), ((gameRect.y - ph) / 2).toInt().toFloat(), pw, ph)
     }
 
     override fun pause() {
@@ -321,6 +370,7 @@ class PkmnGame(val platform: Platform, private val audioFactory: (() -> GameAudi
         batch.dispose()
         shapes.dispose()
         fbo.dispose()
+        if (panelScale > 0) panelFbo.dispose()
         sharpFbo?.dispose()
     }
 
