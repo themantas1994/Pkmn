@@ -1,0 +1,38 @@
+map kit_test
+name "Kit garden"
+location "Kit garden"
+render3d
+connect east p4a_brook_trail 0
+legend
+A tree_top
+B tree_bottom
+W water
+end
+layout
+TTTTTTTTTTTTTTTTTT
+T.........:......T
+T..F......:......T
+T.........:..A...T
+T.........:..B...T
+T...F.....:......T
+T.......T.:...WWWT
+T...M.....:...WWWT
+T...M..,,:,:,,WWWT
+T...M..,,:,:,,WWWT
+T...::::::::::HHH:
+T......,,:,:,,WWWT
+T.F..T....:...WWWT
+T......vvv:vv.WWWT
+T.........:...WWWT
+T.....F...:......T
+T.........:...T..T
+T...T.....:......T
+T.........:......T
+TTTTTTTTTTTTTTTTTT
+end
+building house 5 3
+npc sam 5 11 sprite=youngster face=down text="Hello!"
+npc em 8 9 sprite=lass face=right text="Hi!"
+npc kay 13 10 sprite=scientist face=left text="Hi!"
+item test 12 7 potion
+obstacle 7 12 boulder
