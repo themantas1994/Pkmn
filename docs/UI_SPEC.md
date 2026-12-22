@@ -24,6 +24,8 @@ All values are logical pixels. Names in code stay `Palette.*`; new constants go 
 so every screen reads one source.
 
 ### 2.1 Menu frame
+* **Battle screen (DS look, 2026-12-22):** the HUD, message box and all battle menus use the dark translucent `frame_alt` panel with
+  `Palette.LIGHT` text. This replaces the battle parts of 2.1, 2.2 and 3.1 below; every other screen still follows them.
 * Every menu, list panel, description box and dialogue box uses `ui/frame.png` (blue double line) via `Renderer.frame(...)`.
 * `frame_alt` (grey) is only for the battle message box (`Menu.NONE` text in `drawBattle`). The battle bottom area must not
   draw a grey `frame_alt` panel behind menus. Menus replace it: `Menu.ACTION`, `Menu.GIMMICKS` and `Menu.MOVES` draw

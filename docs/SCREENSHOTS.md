@@ -17,6 +17,7 @@ This needs `xvfb-run`. CI runs it in the `visual` job (it installs Xvfb), so a v
 | `battle_one.txt` | `battle_ui_one`, `battle_last_foe_fainted`, `battle_victory` |
 | `battle_status_{psn,brn,par,slp,frz}.txt` | `battle_status_{psn,brn,par,slp,frz}` (persistent status effect on the player's battler) |
 | `battle_cam_attack.txt` | `battle_cam_attack` (battle camera pushed in, mid-attack) |
+| `battle_moves.txt` | `battle_moves` (move menu) |
 | `battle_wild.txt` | `wild_ui`, `wild_catch_shake` |
 | `capture_flow.txt` | `capture_registered`, `capture_dex_entry`, `capture_nickname_ask`, `capture_name_entry` |
 | `starter_nickname.txt` | `starter_received`, `starter_nickname_ask` |

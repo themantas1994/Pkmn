@@ -49,6 +49,18 @@ class BattleCamera {
     /** Where a scene point appears on screen. */
     fun toScreen(sx: Float, sy: Float): Pair<Float, Float> = (sx - x) * zoom + CX to (sy - y) * zoom + CY
 
+    /**
+     * Screen rectangle (left, top, width, height) for the backdrop above [horizon]. The distance moves and grows less than the
+     * ground but keeps its foot on the horizon line, and always reaches the other three screen edges.
+     */
+    fun distance(horizon: Float): FloatArray {
+        val foot = (horizon - y) * zoom + CY
+        val z = maxOf(1f + (zoom - 1f) * FAR, foot / horizon)
+        val half = W / (2 * z)
+        val farX = (CX + (x - CX) * FAR).coerceIn(half, W - half)
+        return floatArrayOf(CX - farX * z, foot - horizon * z, W * z, horizon * z)
+    }
+
     private val saved = Matrix4()
     private val view = Matrix4()
 
@@ -69,5 +81,7 @@ class BattleCamera {
         const val CX = W / 2
         const val CY = H / 2
         const val MAX_ZOOM = 1.3f
+        /** How much of the camera's motion reaches the distance (parallax). */
+        private const val FAR = 0.4f
     }
 }
