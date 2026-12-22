@@ -20,7 +20,7 @@ class LocalAssetsGradleTest {
             .substringAfter("// local-assets:begin").substringAfter('\n').substringBefore("// local-assets:end")
         File(dir, "settings.gradle.kts").writeText("rootProject.name = \"fixture\"\n")
         File(dir, "build.gradle.kts").writeText(block + """
-            tasks.register<Sync>("mergeDebugAssets") { from("src"); from(localAssetsDir); into(layout.buildDirectory.dir("merged/debug")) }
+            tasks.register<Sync>("mergeDebugAssets") { from("src"); if (bundleLocalAssets) from(localAssetsDir); into(layout.buildDirectory.dir("merged/debug")) }
             tasks.register<Sync>("mergeReleaseAssets") { from("src"); into(layout.buildDirectory.dir("merged/release")) }
             tasks.register("flags") { doLast { println("requested=" + localAssetsRequested) } }
         """.trimIndent())
@@ -66,11 +66,20 @@ class LocalAssetsGradleTest {
             assertTrue("Do not publish" in gradle(dir, "mergeDebugAssets"), "warns when everything is up to date too")
 
             val off = gradle(dir, "mergeDebugAssets", "-Ppkmn.bundleLocalAssets=false")
-            assertEquals(listOf("own.txt"), merged(dir, "debug"), "=false also removes the copy of an earlier build")
+            assertEquals(listOf("own.txt"), merged(dir, "debug"), "=false ignores the copy of an earlier build")
             assertFalse("Do not publish" in off, off)
 
             assertTrue("requested=true" in gradle(dir, "flags", "-Ppkmn.bundleLocalAssets=true"), "explicit =true is what release refuses")
         } finally { dir.deleteRecursively() }
+    }
+
+    /** Script values are initialised top to bottom, and there is no Android SDK here to catch a use before that. */
+    @Test
+    fun theBlockComesBeforeTheAndroidConfigurationThatUsesIt() {
+        val s = File(repo, "android/build.gradle.kts").readText()
+        assertTrue(s.indexOf("// local-assets:end") in 0 until s.indexOf("\nandroid {"))
+        // what the stand-in mergeDebugAssets above mimics
+        assertTrue("""if (bundleLocalAssets) sourceSets.getByName("debug").assets.srcDir(localAssetsDir)""" in s)
     }
 
     @Test
