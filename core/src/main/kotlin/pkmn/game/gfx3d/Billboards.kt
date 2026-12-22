@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.g3d.decals.Decal
 import com.badlogic.gdx.graphics.g3d.decals.DecalBatch
 import com.badlogic.gdx.graphics.g3d.decals.GroupStrategy
 import com.badlogic.gdx.graphics.glutils.ShaderProgram
+import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.Array
 import com.badlogic.gdx.utils.Disposable
 import pkmn.engine.world.Facing
@@ -22,6 +23,20 @@ internal val Actor.groundZ get() = fromY + (y - fromY) * progress + .5f
 internal val Actor.centreX get() = pixelX() / 16f + .5f
 internal val Actor.lift get() = groundZ - .5f - pixelY() / 16f
 
+/**
+ * Moves decal corners along their view rays onto the upright plane through ([footX], [footZ]) that faces the camera. They stay at
+ * the same screen position, but get the depth of a card standing up. The visible card leans back to face the camera, so its own
+ * depth would put a character's head inside a wall right behind them.
+ */
+internal fun standUpright(vertices: FloatArray, eye: Vector3, facing: Vector3, footX: Float, footZ: Float) {
+    val foot = (footX - eye.x) * facing.x + (footZ - eye.z) * facing.z
+    for (i in vertices.indices step Decal.SIZE / 4) {
+        val dx = vertices[i] - eye.x; val dy = vertices[i + 1] - eye.y; val dz = vertices[i + 2] - eye.z
+        val t = foot / (dx * facing.x + dz * facing.z)
+        vertices[i] = eye.x + dx * t; vertices[i + 1] = eye.y + dy * t; vertices[i + 2] = eye.z + dz * t
+    }
+}
+
 /** Draw ordered, alpha-tested decals against the terrain depth only. This keeps another sprite or a
  * grass tuft from triggering the hidden-character pass. */
 internal class Billboards(private val assets: Assets) : GroupStrategy, Disposable {
@@ -33,7 +48,9 @@ internal class Billboards(private val assets: Assets) : GroupStrategy, Disposabl
         varying vec4 tint;
         varying vec2 uv;
         void main() {
-            gl_Position = u_camera * a_position;
+            // Every card faces the camera on screen, so its texture is interpolated flat, without the upright plane's perspective.
+            vec4 p = u_camera * a_position;
+            gl_Position = vec4(p.xyz / p.w, 1.0);
             tint = a_color;
             tint.a *= 255.0 / 254.0;
             uv = a_texCoord0;
@@ -53,7 +70,16 @@ internal class Billboards(private val assets: Assets) : GroupStrategy, Disposabl
         }
     """).also { check(it.isCompiled) { it.log } }
     private val batch = DecalBatch(this)
-    private val pool = mutableListOf<Decal>()
+    private inner class Card : Decal() {
+        var upright = true
+        var footX = 0f
+        var footZ = 0f
+        override fun transformVertices() {
+            super.transformVertices()
+            if (upright) standUpright(vertices, camera.camera.position, camera.facing, footX, footZ)
+        }
+    }
+    private val pool = mutableListOf<Card>()
     private var used = 0
     private val characters = mutableListOf<Decal>()
     private val shadow = requireNotNull(assets.region("gfx/kit3d/shadow.png"))
@@ -77,9 +103,10 @@ internal class Billboards(private val assets: Assets) : GroupStrategy, Disposabl
     override fun afterGroups() {}
 
     private fun sprite(region: TextureRegion, x: Float, z: Float, y: Float, width: Float, height: Float,
-                       color: Color = tint, offset: Float = 0f): Decal {
-        if (used == pool.size) pool.add(Decal.newDecal(region, true))
+                       color: Color = tint, offset: Float = 0f, upright: Boolean = true): Decal {
+        if (used == pool.size) pool.add(Card().apply { setBlending(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA) })
         val decal = pool[used++]
+        decal.upright = upright; decal.footX = x; decal.footZ = z
         decal.setTextureRegion(region)
         decal.setDimensions(width, height)
         decal.setColor(color)
@@ -108,7 +135,7 @@ internal class Billboards(private val assets: Assets) : GroupStrategy, Disposabl
             val x = actor.centreX
             val z = actor.groundZ
             val y = scene.actorHeight(actor)
-            sprite(shadow, x, z, y + .003f, .875f, .375f, shade, -.1875f).setRotationX(-90f)
+            sprite(shadow, x, z, y + .003f, .875f, .375f, shade, -.1875f, upright = false).setRotationX(-90f)
             if (actor.sprite.startsWith("@mon:")) {
                 val icon = assets.icon(actor.sprite.removePrefix("@mon:"), if (reduced) 0 else (time / 400).toInt())
                 val size = 1.5f * (appearing[actor.id] ?: 1f)

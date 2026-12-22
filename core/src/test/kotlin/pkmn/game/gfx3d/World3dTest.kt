@@ -94,6 +94,29 @@ class World3dTest {
         }
     }
 
+    @Test fun charactersInFrontOfAWallAreNotHiddenByIt() {
+        GdxNativesLoader.load()
+        val camera = WorldCamera()
+        camera.follow(6.5f, 0f, 6.5f, 0f, 0)
+        val up = camera.camera.up
+        // The head of a 32 px character at the foot of a wall whose face is half a tile behind (z = 6).
+        val head = floatArrayOf(6.5f + up.x * 2, up.y * 2, 6.5f + up.z * 2, 0f, 0f, 0f)
+        val eye = camera.camera.position
+        fun wall(z: Float): Float {
+            val t = (z - eye.z) / (head[2] - eye.z)
+            return camera.project(eye.x + (head[0] - eye.x) * t, eye.y + (head[1] - eye.y) * t, z).z
+        }
+        val behind = wall(6f); val inFront = wall(7f)
+        val leaning = camera.project(head[0], head[1], head[2]).cpy()
+        assertTrue(leaning.z > behind, "the leaning card is inside the wall")
+        standUpright(head, eye, camera.facing, 6.5f, 6.5f)
+        val upright = camera.project(head[0], head[1], head[2])
+        assertEquals(leaning.x, upright.x, .01f)
+        assertEquals(leaning.y, upright.y, .01f)
+        assertEquals(6.5f, head[2], .001f)
+        assertTrue(upright.z < behind && upright.z > inFront)
+    }
+
     @Test fun oldOptionsFollowPlatformAcrossSavesAndExplicitChoicesSurviveUpgrades() {
         val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
         fun upgrade(o: Options) = Options.decodeLegacyAware(json, json.encodeToString(Options.serializer(), o))
