@@ -31,6 +31,7 @@ class DesktopPlatform(override val saveDir: File, override val forceTouchControl
  *                        party SPECIES:LEVEL..., trainer ID, wild SPECIES LEVEL, warp MAP X Y [FACING],
  *                        option NAME VALUE (battleStyle, battleAnimations, animSpeed, textSpeed, realTimeClock),
  *                        clock YYYY-MM-DDTHH:MM [ZONE] (fixed test clock), clock real, waittop SCREEN [frames], item ID [QTY],
+ *                        touch LABEL (tap that button of the portrait touch panel; `touch elsewhere` taps the game view),
  *                        waitstate TEXT [frames] (the debug state of the top screen (battle, link lobby, link trade) contains TEXT), save,
  *                        ot (the party's Pokémon with no original trainer get the player as OT, as a catch would),
  *                        link host [PORT] [flat] [trade] (host a link battle with default rules, or a trade; start when the guest is ready),
@@ -134,6 +135,14 @@ class Automation(script: List<String>, private val shots: File) {
                     val b = Button.valueOf(parts[1].uppercase())
                     val frames = parts.getOrNull(2)?.toInt() ?: 2
                     g.input.inject(b, true); hold = b; wait = frames; return
+                }
+                "touch" -> {
+                    val label = parts.drop(1).joinToString(" ")
+                    val b = g.touchPanel()?.buttons?.firstOrNull { it.label == label }
+                    if (b == null && label != "elsewhere") { println("AUTOMATION touch '$label' not on the panel (${g.touchPanel()?.buttons?.map { it.label }})"); continue }
+                    val (x, y) = if (b == null) Gdx.graphics.width / 2 to Gdx.graphics.height * 3 / 4 else g.panelToScreen(b.x + b.w / 2, b.y + b.h / 2)
+                    g.touch.touchDown(x, Gdx.graphics.height - y, 0, 0); g.touch.touchUp(x, Gdx.graphics.height - y, 0, 0)
+                    wait = 2; return
                 }
                 "mash" -> {
                     // mash BUTTON N: press N times, 12 frames apart.

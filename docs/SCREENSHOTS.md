@@ -18,6 +18,8 @@ This needs `xvfb-run`. CI runs it in the `visual` job (it installs Xvfb), so a v
 | `battle_status_{psn,brn,par,slp,frz}.txt` | `battle_status_{psn,brn,par,slp,frz}` (persistent status effect on the player's battler) |
 | `battle_cam_attack.txt` | `battle_cam_attack` (battle camera pushed in, mid-attack) |
 | `battle_moves.txt` | `battle_moves` (move menu) |
+| `portrait_battle.txt` | `portrait_battle_{actions,moves,bag,message}` (touch panel on an upright phone, driven by taps) |
+| `portrait_learn_move.txt` | `portrait_learn_{prompt,list,result}` (learning a fifth move on an upright phone) |
 | `battle_wild.txt` | `wild_ui`, `wild_catch_shake` |
 | `capture_flow.txt` | `capture_registered`, `capture_dex_entry`, `capture_nickname_ask`, `capture_name_entry` |
 | `starter_nickname.txt` | `starter_received`, `starter_nickname_ask` |
@@ -28,4 +30,5 @@ This needs `xvfb-run`. CI runs it in the `visual` job (it installs Xvfb), so a v
 Automation commands are documented in `desktop/src/main/kotlin/pkmn/desktop/DesktopLauncher.kt`:
 - `wait`, `press`, `mash`, `goto`, `log`, `perf`, `shot`, `quit`
 - `party`, `trainer`, `wild`, `warp`, `option`, `clock`, `item`
+- `touch LABEL`: tap a button of the portrait touch panel (`touch elsewhere` taps the game view)
 - `waittop SCREEN`, `waitstate TEXT`: wait for a battle-screen state, such as `menu=ACTION` or `phase=DONE`.
