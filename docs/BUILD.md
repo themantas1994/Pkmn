@@ -94,6 +94,25 @@ On a headless Linux machine, wrap the command in `xvfb-run -a -s "-screen 0 1280
 ./gradlew :android:assemblePersonalDebugWithSprites   # personal only: import + style sprites, then android/build/outputs/apk/personal/pkmn-crystalline-personal-debug.apk (never share it; see ASSET_IMPORT.md)
 ```
 
+### Updating a dev build
+
+Android installs an APK over the app only if both are signed with the same key; otherwise the old one has to be uninstalled, which
+deletes the save. Every machine makes its own debug key, so give all the machines that build your dev APKs one shared debug
+keystore, at `~/.android/pkmn-dev.keystore` (or `pkmn.debug.storeFile` / `PKMN_DEBUG_KEYSTORE_FILE`). Start it from a copy of a
+`~/.android/debug.keystore`, preferably the one that built what is installed now, and keep it out of public places: whoever has it
+can sign an APK that installs over yours. Debug builds warn when it is missing.
+
+To keep the save through the one uninstall that switching keys needs (works for debug builds, over `adb`):
+
+```sh
+adb shell "run-as io.github.pkmncrystalline cat files/saves/save.json > /data/local/tmp/pkmn-save.json"
+adb pull /data/local/tmp/pkmn-save.json
+adb uninstall io.github.pkmncrystalline
+adb install android/build/outputs/apk/debug/android-debug.apk
+adb shell "run-as io.github.pkmncrystalline mkdir -p files/saves"
+adb shell "cat /data/local/tmp/pkmn-save.json | run-as io.github.pkmncrystalline sh -c 'cat > files/saves/save.json'"
+```
+
 **Release signing.** `assembleRelease` and `bundleRelease` need a real signing key and fail with an explanatory message
 otherwise (there is no silent fallback to the debug key). Debug builds are unaffected. Nothing secret is committed; configure it
 through the environment or `~/.gradle/gradle.properties`:
